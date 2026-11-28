@@ -11,7 +11,7 @@
   const ymd = d => d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
   const parseD = s => new Date(s + "T00:00:00");
   const addD = (s, n) => { const d = parseD(s); d.setDate(d.getDate() + n); return ymd(d) };
-  const FR = { loaded: false, loading: false, profile: null, friends: [], blocks: [], act: [], invites: [], range: "week", sel: null, msg: "", busy: false, newInvite: null };
+  const FR = { open: {}, loaded: false, loading: false, profile: null, friends: [], blocks: [], act: [], invites: [], range: "week", sel: null, msg: "", busy: false, newInvite: null };
   let PENDING = null;
   try { PENDING = localStorage.getItem(K_INV) } catch (e) {}
   const hideRank = () => { try { return localStorage.getItem(K_HIDE) === "1" } catch (e) { return false } };
@@ -194,21 +194,26 @@
     const freshBox = fresh ? `<div id="fr-new" class="fr-new"><span class="fr-tag">いま作ったリンク</span>${grp(fresh)}${fresh.note ? `<b class="fr-memo">${esc(fresh.note)}用</b>` : ""}${linkRow(fresh)}<p class="fr-note" style="margin:6px 0 0">${fresh.max_uses > 1 ? `このリンクは、<b>${fresh.max_uses}人まで</b>使えます。あと${leftDays(fresh)}日で切れます。信頼できるグループにだけ、送ってください。` : `このリンクは<b>1人だけ</b>使えます。次の友達には、もう一度「新しいリンクを作る」を押して、別のリンクを作ってください。`}</p></div>` : "";
     const restBox = rest.length ? `<h2 style="margin:16px 0 6px">使っていないリンク（${sorted.length}/5本）</h2>${rest.map((i, k) => `<div class="fr-old"><div class="fr-oldh"><span>${k === 0 && !fresh ? `<span class="fr-tag sm">いちばん新しい</span>` : ""}${grp(i)}<b>${i.note ? esc(i.note) + "用" : "メモなし"}</b><small>${fmtT(i.created_at)} に作成 ・ あと${leftDays(i)}日</small></span><button class="btn sm" data-fr="revoke" data-v="${esc(i.token)}">削除</button></div>${linkRow(i)}</div>`).join("")}` : "";
     const kind = FR.kind === "5" ? "5" : "1";
-    return `<div class="card"><h2>友達を招待する</h2>
+    // 新しい画面では、「招待」「友達」「あなたの設定」は、押すと開く（ふだんは1行で、すっきり）
+    const U = typeof UI2 !== "undefined" && UI2;
+    const sec = (k, title, sub, inner, forceOpen) => U
+      ? `<details class="card fr-acc" data-sec="${k}"${(k in FR.open ? FR.open[k] : forceOpen) ? " open" : ""}><summary><h2>${title}</h2><small>${sub}</small></summary><div class="fr-accb">${inner}</div></details>`
+      : `<div class="card"><h2>${title}</h2>${inner}</div>`;
+    return sec("inv", "友達を招待する", "リンクを作って送る", `
         <p class="fr-note" style="margin:0 0 8px">リンクは、2種類から選べます。<br><b>1人用</b>：1人だけ使えて、7日で切れます。1人の友達につき、1本ずつ作ります。<br><b>グループ用</b>：5人まで使えて、3日で切れます。LINEのグループなどに、1本送れます（同時に2本まで）。<br>使い終わったリンクは、自動で一覧から消えます。</p>
         <div class="fr-kind"><label><input type="radio" name="fr-kind" value="1" ${kind === "1" ? "checked" : ""}> 1人用（7日）</label><label><input type="radio" name="fr-kind" value="5" ${kind === "5" ? "checked" : ""}> グループ用（5人まで・3日）</label></div>
         ${kind === "5" ? `<p class="fr-note" style="margin:0 0 8px"><b>グループ用リンクは、転送されると、知らない人も入れてしまいます。</b>信頼できるグループにだけ送ってください。</p>` : ""}
         <div class="fr-name"><input id="fr-invnote" maxlength="12" value="${esc(FR.draft || "")}" placeholder="${kind === "5" ? "どのグループ？（メモ・任意）" : "だれに送る？（メモ・任意）"}" aria-label="招待のメモ"><button class="btn grad" data-fr="invite" ${FR.busy || full ? "disabled" : ""}>新しいリンクを作る</button></div>
         <p class="fr-note" style="margin:4px 0 0">メモは、あなただけに見えます（友達には見えません）。${full ? "<b>使っていないリンクが5本あるので、いまは新しく作れません。使われるか、削除すると、作れます。</b>" : ""}</p>
         ${freshBox}${restBox}
-        <p class="fr-note">友達は最大30人です（いま ${FR.friends.length}人）。名前やメールアドレスで、友達を探すことはできません。</p></div>
-      <div class="card"><h2>友達</h2>${friends}${blocks}
-        <p class="fr-note">「やめる」でおたがいに見えなくなります。「ブロック」すると、友達から消えて、招待も使えなくなります。</p></div>
-      <div class="card"><h2>あなたの設定</h2>
+        <p class="fr-note">友達は最大30人です（いま ${FR.friends.length}人）。名前やメールアドレスで、友達を探すことはできません。</p>`, !!fresh)
+      + sec("fr", "友達", FR.friends.length ? FR.friends.length + "人" : "まだいません", `${friends}${blocks}
+        <p class="fr-note">「やめる」でおたがいに見えなくなります。「ブロック」すると、友達から消えて、招待も使えなくなります。</p>`)
+      + sec("set", "あなたの設定", "表示名・友達に見せる：" + (p && p.share ? "ON" : "OFF"), `
         <div class="fr-name"><input id="fr-name" maxlength="12" value="${esc(p ? p.display_name : "")}" placeholder="表示名（12文字まで）" aria-label="表示名"><button class="btn" data-fr="savename">保存</button></div>
         <p class="fr-note">友達に表示される名前です。メールアドレスは、友達には見えません。</p>
         <div class="fr-row" style="margin-top:12px"><span class="fr-tog"><button data-fr="share" data-v="${p && p.share ? "off" : "on"}" aria-pressed="${!!(p && p.share)}" aria-label="友達に見せる"></button><span>友達に見せる：${p && p.share ? "ON" : "OFF"}</span></span></div>
-        <p class="fr-note">ONにすると、あなたの「行った日」と「ポイント」が、友達に見えます（種目・重さ・回数・体重は見えません）。<b>おたがいにONのときだけ</b>、友達の分も見られます。OFFにすると、送ったデータは消えます。</p></div>`;
+        <p class="fr-note">ONにすると、あなたの「行った日」と「ポイント」が、友達に見えます（種目・重さ・回数・体重は見えません）。<b>おたがいにONのときだけ</b>、友達の分も見られます。OFFにすると、送ったデータは消えます。</p>`);
   }
 
   function vFriends() {
@@ -265,6 +270,7 @@
 
   // 1人用／グループ用の切り替え（メモの下書きは、描き直しで消えないように覚えておく）
   document.addEventListener("input", ev => { if (ev.target && ev.target.id === "fr-invnote") FR.draft = ev.target.value });
+  document.addEventListener("toggle", ev => { const d = ev.target; if (d && d.matches && d.matches("details.fr-acc")) FR.open[d.dataset.sec] = d.open }, true);   // 開いた・閉じたを覚える（画面を描きなおしても、そのまま）
   document.addEventListener("change", ev => { const r = ev.target; if (r && r.name === "fr-kind") { FR.kind = r.value; render() } });
   document.addEventListener("click", async ev => {
     const b = ev.target.closest && ev.target.closest("[data-fr]"); if (!b) return;
