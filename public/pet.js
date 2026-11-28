@@ -341,6 +341,7 @@
   function closeOb() { const el = document.getElementById("pet-ob"); if (el) el.remove(); OB.open = false }
   function shouldOnboard() {
     if (OB.open || OB.done || OV.open || pet()) return false;
+    if (typeof UI2 !== "undefined" && UI2) return false; // 新しい画面では、最初に全画面で出さない（記録画面のカードから、えらべる）
     try { if (sessionStorage.getItem("pet.skip") || localStorage.getItem("pet.skipUntil") > String(Date.now())) return false } catch (x) {}
     const ready = typeof A !== "undefined" && A && A.ready, own = (() => { try { return localStorage.getItem("tsumitore.owner") } catch (x) { return null } })();
     if (typeof A !== "undefined" && A && A.user && !ready) return false; // ログイン中の記録を読みこむまで待つ（選んだ相棒が、もう保存されているかもしれない）

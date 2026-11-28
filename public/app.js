@@ -13,6 +13,29 @@ const ICON={
   hall:'<path d="M8 4h8v5a4 4 0 0 1-8 0V4zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8"/>',
   menu:'<path d="M4 7h16M4 12h16M4 17h16"/>'};
 const TABS=[["log","記録","--p-chest"],["cal","カレンダー","--p-leg"],["graph","グラフ","--p-back"],["hall","殿堂","--p-shoulder"],["menu","メニュー","--p-arm"]];
+/* ===== 新しい画面（タブ4つ：記録・ふりかえり・友達・メニュー）の、出す相手のスイッチ =====
+   ・いまは「自分だけ」。?ui=2 で開くと入り、?ui=old で、もとの画面にもどる。自分のアカウントでログインしても、自動で入る。
+   ・全員に出すとき：下の UI2_ALL を true にする。 */
+const UI2_ALL=false;
+const UI2=(()=>{try{
+  const m=/[?&]ui=(2|old)(?:&|$)/.exec(location.search);
+  if(m){localStorage.setItem("kt.ui2",m[1]==="2"?"1":"0");const u=new URL(location.href);u.searchParams.delete("ui");history.replaceState(null,"",u.pathname+u.search+u.hash)}
+  return UI2_ALL?localStorage.getItem("kt.ui2")!=="0":localStorage.getItem("kt.ui2")==="1";
+}catch(e){return UI2_ALL}})();
+if(UI2){
+  document.documentElement.classList.add("ui2");
+  ICON.rv=ICON.cal;
+  TABS.length=0;
+  TABS.push(["log","記録","--p-chest"],["rv","ふりかえり","--p-leg"],["menu","メニュー","--p-arm"]);
+}else if(!UI2_ALL&&window.crypto&&crypto.subtle){
+  // 自分のアカウントでログインしたら、新しい画面を自動で入れる（メールアドレスそのものは書かず、ハッシュだけを持つ）
+  let tries=0;const iv=setInterval(async()=>{
+    if(++tries>150)return clearInterval(iv);
+    const em=typeof A!=="undefined"&&A&&A.user&&A.user.email;if(!em)return;clearInterval(iv);
+    try{const h=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(em).trim().toLowerCase())))).map(b=>b.toString(16).padStart(2,"0")).join("");
+      if(h==="bde4922b46499f3541ca7a4172478e30cecbf6ee51b403d49eb4a4f0082ad24c"&&localStorage.getItem("kt.ui2")!=="0"){localStorage.setItem("kt.ui2","1");location.reload()}}catch(e){}
+  },2000);
+}
 const MENU=[["imp","取り込み"],["goal","体重・目標"],["ex","種目"],["data","保存・ログイン"]];
 const METRICS=[["rm","最大RM","kg"],["vol","総負荷量","kg"],["sets","セット数","set"],["maxw","最大重量","kg"]];
 const CMETRICS=[["time","時間","分"],["dist","距離","km"]];
@@ -163,9 +186,16 @@ function partSince(){
 
 /* ================= 画面 ================= */
 const $main=document.getElementById("main");
+function vRv(){
+  const rv=["cal","graph","hall"].includes(S.rv)?S.rv:"cal";
+  return `<div class="seg" role="group" aria-label="ふりかえりの種類">${[["cal","カレンダー"],["graph","グラフ"],["hall","自己ベスト"]].map(([k,l])=>`<button data-a="rv" data-v="${k}" aria-pressed="${rv===k}">${l}</button>`).join("")}</div>`
+    +(rv==="cal"?`<p class="muted" style="margin:8px 2px 0">日付をタップすると、その日の記録を入力・直せます（昨日の分もOK）。</p>`:"")
+    +({cal:vCal,graph:vGraph,hall:vHall})[rv]();
+}
 function render(){
+  if(UI2&&(S.tab==="cal"||S.tab==="graph"||S.tab==="hall")){S.rv=S.tab;S.tab="rv"}
   document.getElementById("nav").innerHTML=TABS.map(([k,l,c])=>`<button data-a="tab" data-v="${k}" aria-current="${S.tab===k}" style="--tc:var(${c})"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}</button>`).join("");
-  $main.innerHTML=({log:vLog,cal:vCal,graph:vGraph,hall:vHall,menu:vMenu,friends:window.vFriends||vLog})[S.tab]();
+  $main.innerHTML=({log:vLog,cal:vCal,graph:vGraph,hall:vHall,rv:vRv,menu:vMenu,friends:window.vFriends||vLog})[S.tab]();
 }
 function wText(name,s){if(isBW(name))return s.w>0?`自重+${fmt(s.w)}`:"自重";return s.w==null?"-":fmt(s.w)}
 function labels(e,j,flags,st){
@@ -264,29 +294,35 @@ function vLog(){
   const list=S.days[S.date]||[],st=dayStats(list,S.date),wk=weekInfo(),since=partSince(),body=S.bw[S.date],bodyAt=bwAt(S.date);
   const opts=PARTS.map(p=>{const xs=S.ex.filter(e=>e.part===p&&!list.find(l=>l.name===e.name));return xs.length?`<optgroup label="${p}">${xs.map(e=>`<option>${esc(e.name)}</option>`).join("")}</optgroup>`:""}).join("");
   const pips=Array.from({length:Math.max(wk.goal,wk.now)},(_,k)=>`<i class="pip${k<wk.now?" on":""}"></i>`).join("");
-  return `${monthBanner()}${loginHint()}
+  const firstTime=UI2&&!Object.keys(S.days).length;
+  const otherDay=UI2&&S.date!==today()?(()=>{const n=diffDays(S.date,today());return `<div class="banner"><b>${md(S.date)}（${n===1?"昨日":n>1?n+"日前":-n+"日後"}）の記録を入力しています</b><button class="btn sm" data-a="today">今日にもどる</button></div>`})():"";
+  const guide=firstTime?`<div class="card guide" style="border-left:4px solid var(--accent)"><h2>はじめての方へ：3ステップで記録</h2>
+    <ol><li><b>部位</b>をえらぶ（胸・背中・脚…）</li><li><b>種目</b>をタップ（ベンチプレスなど）</li><li><b>重さと回数</b>を入れて「完了」</li></ol>
+    <p class="muted" style="margin:0">↓ 下の「種目を足す」から始めます。</p></div>`:"";
+  const newEx=`<div class="row" style="margin-top:12px"><input class="field" id="add-new" placeholder="新しい種目名" style="flex:1" aria-label="新しい種目名">
+    <select class="field" id="add-part" aria-label="部位"><option value="">部位は自動</option>${PARTS.map(p=>`<option>${p}</option>`).join("")}</select>
+    <label class="muted"><input type="checkbox" id="add-bw"> 自重</label>
+    <button class="btn" data-a="addnew">登録して追加</button></div>`;
+  return `${UI2?(monthBanner()||loginHint()):monthBanner()+loginHint()}
   <div class="datebar"><button class="btn" data-a="day" data-v="-1" aria-label="前の日">‹</button>
     <input class="field num" type="date" id="date-pick" value="${S.date}" aria-label="日付">
     <button class="btn" data-a="day" data-v="1" aria-label="次の日">›</button>
-    <button class="btn" data-a="today">今日</button></div>
-  <div class="week${wk.now>=wk.goal?" done":""}"><div><div class="lbl">今週の目標 ${wk.goal}回</div>
+    <button class="btn" data-a="today">今日</button></div>${otherDay}
+  <div class="week${wk.now>=wk.goal?" done":""}"${firstTime?` style="display:none"`:""}><div><div class="lbl">今週の目標 ${wk.goal}回</div>
     <div class="cnt">${wk.now}<small> / ${wk.goal}回</small></div><div class="pips">${pips}</div>
     <div class="lbl" style="margin-top:4px">${wk.now>=wk.goal?"今週の目標達成！":`あと${wk.goal-wk.now}回で達成`}</div></div>
     <div class="streak">${FLAME}<b>${wk.streak}</b><span>週連続</span></div></div>
   ${since.length?`<div class="since" aria-label="部位ごとの前回から">${since.map(x=>`<span class="sc${x.days>=7?" long":""}" style="--pc:var(${PVAR[x.p]})"><i class="dot"></i>${x.p} <b>${x.days===0?"今日":x.days+"日前"}</b></span>`).join("")}</div>`:""}
-  <div class="tiles"><div class="tile t1"><b>${fmt(st.vol)}</b><span>総負荷量 kg</span></div><div class="tile t2"><b>${st.sets}</b><span>セット</span></div>
+  ${UI2&&!list.length?"":`<div class="tiles"><div class="tile t1"><b>${fmt(st.vol)}</b><span>総負荷量 kg</span></div><div class="tile t2"><b>${st.sets}</b><span>セット</span></div>
     <div class="tile t3"><b>${list.length}</b><span>種目</span></div>
-    <button class="tile t4" data-a="bwopen" aria-label="体重を入力"><b>${body!=null?fmt(body):"--"}</b><span>体重 kg ${body==null&&bodyAt!=null?"(未)":"✎"}</span></button></div>
+    <button class="tile t4" data-a="bwopen" aria-label="体重を入力"><b>${body!=null?fmt(body):"--"}</b><span>体重 kg ${body==null&&bodyAt!=null?"(未)":"✎"}</span></button></div>`}
   ${S.bwEdit?`<div class="card" id="bwcard" style="border-left:4px solid var(--p-abs)"><h2>${md(S.date)}の体重</h2>${bwEditor(S.date,false)}
     <p class="muted" style="margin:8px 0 0">自重種目の重さは「体重＋加重」で計算します。入れていない日は直前に入れた体重を使います。</p></div>`
     :(!Object.keys(S.bw).length&&list.some(e=>isBW(e.name))?`<div class="banner" style="border-left-color:var(--p-abs)"><b>体重を入れると、自重種目の総負荷量とRMが計算されます</b><button class="btn sm" data-a="bwopen">体重を入れる</button></div>`:"")}
-  ${list.length?list.map(exCard).join(""):`<p class="empty">この日の記録はまだありません。下から種目を足してください。</p>`}
+  ${guide}${list.length?list.map(exCard).join(""):`<p class="empty">この日の記録はまだありません。${UI2?"下の「種目を足す」で、部位をえらんでください。":"下から種目を足してください。"}</p>`}
   <div class="card"><h2>種目を足す</h2>
     ${exPicker(list)}
-    <div class="row" style="margin-top:12px"><input class="field" id="add-new" placeholder="新しい種目名" style="flex:1" aria-label="新しい種目名">
-    <select class="field" id="add-part" aria-label="部位"><option value="">部位は自動</option>${PARTS.map(p=>`<option>${p}</option>`).join("")}</select>
-    <label class="muted"><input type="checkbox" id="add-bw"> 自重</label>
-    <button class="btn" data-a="addnew">登録して追加</button></div>
+    ${UI2?`<details class="newex"><summary>新しい種目を登録する</summary>${newEx}</details>`:newEx}
   </div>`;
 }
 function calBg(parts){if(parts.length===1)return `var(${PVAR[parts[0]]})`;const n=parts.length;return "linear-gradient(135deg,"+parts.map((p,k)=>`var(${PVAR[p]}) ${k*100/n}% ${(k+1)*100/n}%`).join(",")+")"}
@@ -1029,7 +1065,7 @@ function commitSel(){if(!S.sel)return;const{i,j}=S.sel;S.sel=null;const shown=ch
 function addToDay(name){
   if(!name)return;ensureEx(name);commitSel();
   const list=S.days[S.date]||(S.days[S.date]=[]);
-  if(!list.find(e=>e.name===name)){const pv=prevOf(name,S.date);list.push({name,sets:[isCardio(name)?{t:pv?pv.e.sets[0].t:30,d:null}:{w:pv?pv.e.sets[0].w:(isBW(name)?0:null),r:null}]});S.sel={i:list.length-1,j:0}}
+  if(!list.find(e=>e.name===name)){const pv=prevOf(name,S.date);list.push({name,sets:[isCardio(name)?{t:pv?pv.e.sets[0].t:30,d:null}:{w:pv?pv.e.sets[0].w:(isBW(name)?0:null),r:UI2&&pv?(pv.e.sets[0].r??null):null}]});S.sel={i:list.length-1,j:0}}
   saveDay(S.date);render();
 }
 function scrollToEditor(){requestAnimationFrame(()=>{const ed=document.getElementById("ed");if(ed&&ed.scrollIntoView){const r=ed.getBoundingClientRect();if(r.bottom>window.innerHeight-70||r.top<0)ed.scrollIntoView({block:"nearest",behavior:"smooth"})}})}
@@ -1042,7 +1078,8 @@ document.addEventListener("click",ev=>{
   const list=S.days[S.date]||[];
   if(a!=="delex")S.armed=null;
   switch(a){
-    case "tab":commitSel();S.tab=v;S.note="";S.monPick=false;break;
+    case "tab":commitSel();S.tab=v;S.note="";S.monPick=false;if(UI2)$main.scrollTop=0;break;
+    case "rv":commitSel();S.rv=v;S.note="";S.monPick=false;$main.scrollTop=0;break;
     case "menu":S.menu=v;S.note="";break;
     case "gomenu":commitSel();S.tab="menu";S.menu=v;break;
     case "day":commitSel();S.date=shift(S.date,+v);S.bwEdit=false;break;

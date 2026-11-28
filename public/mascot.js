@@ -71,7 +71,7 @@
   function decorate() {
     if (S.tab !== "log") return; const main = document.getElementById("main"); if (!main) return;
     const p = [...main.querySelectorAll("p.empty")].find(x => x.textContent.includes("この日の記録はまだありません"));
-    if (p && !p.dataset.bolt) {
+    if (p && !p.dataset.bolt && !(typeof UI2 !== "undefined" && UI2)) { // 新しい画面では、相棒のカードがあるので、ここは普通の1行にする
       p.dataset.bolt = "1"; p.className = "bolt-empty";
       const P = pp("think");
       p.innerHTML = `<img src="${P ? P.src : IMG("think")}" alt="" aria-hidden="true" decoding="async"><div><b>今日は、何する？</b><span>下から種目を足して、最初の1セットを入れよう。<br>5分だけでも、OK。</span></div>`;

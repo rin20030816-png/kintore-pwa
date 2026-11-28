@@ -25,7 +25,7 @@
   // 「友達」タブを足す
   const FRIEND_ICON = '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 19c0-3.2 2.7-5 6-5s6 1.8 6 5M15 14.2c.7-.2 1.3-.3 2-.3 2.6 0 4 1.5 4 4.1"/>';
   ICON.friends = FRIEND_ICON;
-  TABS.splice(4, 0, ["friends", "友達", "--p-abs"]);
+  TABS.splice(Math.max(0, TABS.findIndex(t => t[0] === "menu")), 0, ["friends", "友達", "--p-abs"]);
   window.vFriends = vFriends;
 
   /* ---------- ポイントの計算は points.js（キャラ育成と共通） ---------- */
