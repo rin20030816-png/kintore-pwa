@@ -16,7 +16,7 @@ const TABS=[["log","記録","--p-chest"],["cal","カレンダー","--p-leg"],["g
 /* ===== 新しい画面（タブ4つ：記録・ふりかえり・友達・メニュー）の、出す相手のスイッチ =====
    ・いまは「自分だけ」。?ui=2 で開くと入り、?ui=old で、もとの画面にもどる。自分のアカウントでログインしても、自動で入る。
    ・全員に出すとき：下の UI2_ALL を true にする。 */
-const UI2_ALL=false;
+const UI2_ALL=true;
 const UI2=(()=>{try{
   const m=/[?&]ui=(2|old)(?:&|$)/.exec(location.search);
   if(m){localStorage.setItem("kt.ui2",m[1]==="2"?"1":"0");const u=new URL(location.href);u.searchParams.delete("ui");history.replaceState(null,"",u.pathname+u.search+u.hash)}
