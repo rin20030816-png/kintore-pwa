@@ -526,7 +526,7 @@ function vData(){
   <div class="card"><h2>アプリとして使う</h2>
     <p class="muted" style="margin:0">iPhoneはSafariの共有ボタンから「ホーム画面に追加」。Androidはブラウザのメニューから「アプリをインストール」または「ホーム画面に追加」。ホーム画面から開くと全画面で動き、電波がなくても記録できます。</p></div>
   ${vDelete()}
-  <p class="muted" style="text-align:center"><a href="/privacy" style="color:var(--muted)">プライバシーポリシー</a></p>`;
+  <p class="muted" style="text-align:center"><a href="${window.I18N&&I18N.lang==="en"?"/privacy-en":"/privacy"}" style="color:var(--muted)">プライバシーポリシー</a></p>`;
 }
 
 /* ================= 取り込み ================= */

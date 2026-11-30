@@ -7,7 +7,7 @@
      全員に出すときは true にする（英語の端末で、はじめて開いた人には、最初から英語で出る）。
    ・全部はずすとき：index.html の <script src="/i18n.js"> を消し、i18n-en.js を消す。app.js などの「I18N」の部分は、なくても動きます。 */
 (function () {
-  const I18N_PUBLIC = false;
+  const I18N_PUBLIC = true;
   const KEY = "kt.lang";
   let lang = "ja", known = false;
   try {

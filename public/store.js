@@ -324,7 +324,7 @@ function vAccount(){
     <p class="muted" style="text-align:center;margin:8px 0">または、メールにコードを送る</p>
     ${f}
     ${A.msg?`<p class="msg" style="margin:8px 0 0">${esc(A.msg)}</p>`:""}
-    <p class="muted" style="margin:10px 0 0;font-size:12px">使う前に <a href="/privacy" style="color:var(--ink)">プライバシーポリシー</a> を読んでください。</p></div>`;
+    <p class="muted" style="margin:10px 0 0;font-size:12px">使う前に <a href="${window.I18N&&I18N.lang==="en"?"/privacy-en":"/privacy"}" style="color:var(--ink)">プライバシーポリシー</a> を読んでください。</p></div>`;
 }
 function vDelete(){
   const on=!!A.user;
