@@ -4,8 +4,18 @@ const FL='"Dela Gothic One","Zen Kaku Gothic New",sans-serif';
 const PARTS=["胸","背中","肩","腕","脚","腹","有酸素","その他"];
 const PVAR={"胸":"--p-chest","背中":"--p-back","肩":"--p-shoulder","腕":"--p-arm","脚":"--p-leg","腹":"--p-abs","有酸素":"--p-cardio","その他":"--p-other"};
 const PHEX={"胸":"#ff3b55","背中":"#2f7bff","肩":"#ffa412","腕":"#a35cff","脚":"#16c784","腹":"#14b8e6","有酸素":"#ff6ec7","その他":"#7c8494"};
-const GUESS=[["有酸素",/ランニング|ジョギング|ウォーキング|トレッドミル|エアロバイク|バイク|スイム|水泳|クロストレーナー|ステップマシン|ステアマスター|縄跳び|サイクリング|HIIT|有酸素/],["腹",/アブ|クランチ|腹|プランク|レッグレイズ|シットアップ/],["胸",/ベンチ|チェスト|クロスオーバー|フライ|ディップ|プッシュアップ|腕立/],["背中",/ラット|ロウ|ローイング|懸垂|チン|デッド|プルダウン|プルアップ|シュラッグ|バックエクステンション/],["肩",/ショルダー|レイズ|アップライト|フェイスプル|オーバーヘッドプレス/],["脚",/レッグ|スクワット|ランジ|カーフ|ヒップ|ブルガリアン|アダクター|アブダクター/],["腕",/カール|プレスダウン|エクステンション|トライセプ|キックバック|スカル/]];
-const BW_RE=/懸垂|チンニング|チンアップ|プルアップ|ディップス?$|ディップス|腕立|プッシュアップ|自重|プランク|クランチ|シットアップ|レッグレイズ|バックエクステンション|ピストル/;
+const GUESS=[["有酸素",/ランニング|ジョギング|ウォーキング|トレッドミル|エアロバイク|バイク|スイム|水泳|クロストレーナー|ステップマシン|ステアマスター|縄跳び|サイクリング|HIIT|有酸素/],["腹",/アブ|クランチ|腹|プランク|レッグレイズ|シットアップ/],["胸",/ベンチ|チェスト|クロスオーバー|フライ|ディップ|プッシュアップ|腕立/],["背中",/ラット|ロウ|ローイング|懸垂|チン|デッド|プルダウン|プルアップ|シュラッグ|バックエクステンション/],["肩",/ショルダー|レイズ|アップライト|フェイスプル|オーバーヘッドプレス/],["脚",/レッグ|スクワット|ランジ|カーフ|ヒップ|ブルガリアン|アダクター|アブダクター/],["腕",/カール|プレスダウン|エクステンション|トライセプ|キックバック|スカル/],
+  // 英語の種目名（英語のアプリのスクショ・英語で入力した種目）。日本語の名前は、上のどれかに当たるので、ここは英語だけに効く
+  ["有酸素",/\b(run|running|jog|jogging|walk|walking|treadmill|bike|biking|cycling|swim|swimming|elliptical|cross.?trainer|stair|jump rope|skipping|hiit|cardio|rowing machine|erg)\b/i],
+  ["腹",/crunch|plank|sit.?up|\bab(s|dominal)?\b|leg raise|knee raise|russian twist|wood.?chop/i],
+  ["肩",/rear delt|reverse fly|lateral raise|side raise|front raise|shoulder|overhead press|military press|upright row|face pull|arnold|\bohp\b/i],
+  ["胸",/bench|chest|\bpec\b|\bfly\b|flye|cross.?over|\bdips?\b|push.?ups?|incline press|dumbbell press|svend/i],
+  ["背中",/deadlift|pull.?ups?|chin.?ups?|lat |pulldown|pull.?down|\brow\b|\brows\b|shrug|pullover|back extension|hyperextension|good morning/i],
+  ["脚",/squat|leg |lunge|calf|hip |glute|hamstring|quad|step.?up|thrust|adduct|abduct/i],
+  ["腕",/curl|tricep|bicep|pushdown|push.?down|skull|kickback|extension|forearm/i]];
+const SEP=(window.I18N&&I18N.lang==="en")?", ":"、";
+const canon=n=>{const r=window.I18N&&I18N.rev;return(r&&r(n))||n};
+const BW_RE=/懸垂|チンニング|チンアップ|プルアップ|ディップス?$|ディップス|腕立|プッシュアップ|自重|プランク|クランチ|シットアップ|レッグレイズ|バックエクステンション|ピストル|pull.?ups?|chin.?ups?|\bdips\b|\bdip\b|push.?ups?|plank|crunch|sit.?ups?|leg raise|back extension|pistol|bodyweight/i;
 const ICON={
   log:'<path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/>',
   cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',
@@ -39,7 +49,12 @@ if(UI2){
 const MENU=[["imp","取り込み"],["goal","体重・目標"],["ex","種目"],["data","保存・ログイン"]];
 const METRICS=[["rm","最大RM","kg"],["vol","総負荷量","kg"],["sets","セット数","set"],["maxw","最大重量","kg"]];
 const CMETRICS=[["time","時間","分"],["dist","距離","km"]];
-const W_STEPS=[2.5,5,10,30];
+// 重さの単位。保存する値はいつも kg。lb（ポンド）は、英語のとき端末ごとに選べる（変わるのは、表示と入力だけ）
+const KG2LB=2.2046226218;
+const UNIT=(window.I18N&&I18N.unit)==="lb"?"lb":"kg";
+const W_STEPS=UNIT==="lb"?[5,10,25,45]:[2.5,5,10,30];
+const BW_STEPS_M=UNIT==="lb"?[-5,-1,-0.2]:[-1,-0.5,-0.1],BW_STEPS_P=UNIT==="lb"?[0.2,1,5]:[0.1,0.5,1];
+const STEP_OPTS=UNIT==="lb"?[10,25,45]:[5,10,20];
 const T_STEPS=[1,5,10,30];
 const D_STEPS=[0.1,0.5,1,5];
 const I_STEPS=[0.5,1,5];
@@ -75,7 +90,15 @@ const md=s=>{const d=parse(s);return (d.getMonth()+1)+"/"+d.getDate()};
 const ymd=s=>s.replace(/-/g,"/");
 const diffDays=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const fmt=n=>{if(n==null||isNaN(n))return "-";const r=Math.round(n*100)/100;return r.toLocaleString("ja-JP",{maximumFractionDigits:2})};
+const fmt=n=>{if(n==null||isNaN(n))return "-";const r=Math.round(n*100)/100;return r.toLocaleString((window.I18N&&I18N.locale)||"ja-JP",{maximumFractionDigits:2})};
+const dw=x=>UNIT==="lb"?Math.round(x*KG2LB*10)/10:x;            // 表示用の数（kg→lb は小数1桁）
+const wf=x=>fmt(dw(x));                                          // 重さの表示（数字だけ。単位は文のほうに書く）
+const inW=x=>(x==null||x==="")?"":String(dw(x));                 // 入力欄の中身
+const fromW=n=>UNIT==="lb"?r2(n/KG2LB):r2(n);                    // 入力された数 → 保存する kg
+function lbStep(){try{const v=Number(localStorage.getItem("kt.stepLb"));return STEP_OPTS.includes(v)?v:25}catch(e){return 25}}
+const stepDisp=()=>UNIT==="lb"?lbStep():(S.settings.step||10);   // 大台の区切り（表示する単位で）
+const stepKg=()=>UNIT==="lb"?lbStep()/KG2LB:(S.settings.step||10); // 大台の区切り（kg）
+const stepFloor=(x,st)=>Math.floor(x/st+(UNIT==="lb"?6e-4:1e-9))*st;
 const r2=n=>Math.round(n*100)/100;
 // 1RM: 重量 × (1 + 回数/40)。筋トレMEMOの表示と同じ値になる式
 const rmOf=(w,r)=>(w>0&&r>0)?(r===1?w:w*(1+r/40)):null;
@@ -140,15 +163,15 @@ function bestBefore(name,date){let rm=0,mx=0,has=false;
     if(f.rm||f.mx){has=true}if(f.rmPR>rm)rm=f.rmPR;if(f.mx>mx)mx=f.mx})})});
   return{rm,mx,has}}
 // セットごとの更新判定（前日までのベストと、同じ日のそれより前のセットを超えたか）
-function prFlags(e,date){const b=bestBefore(e.name,date);let rm=b.rm,mx=b.mx;const step=S.settings.step||10;
+function prFlags(e,date){const b=bestBefore(e.name,date);let rm=b.rm,mx=b.mx;const step=stepKg();
   return e.sets.map(s=>{const f=info(e.name,date,s),o={rm:false,max:false,oodai:null,prevRm:rm,prevMx:mx,f};
     if(!b.has)return o;
     if(f.rmPR&&f.rmPR>rm+1e-9){o.rm=true;rm=f.rmPR}
-    if(f.mx&&f.mx>mx+1e-9){o.max=true;const t=Math.floor(f.mx/step+1e-9)*step;if(t>0&&t>mx+1e-9)o.oodai=t;mx=f.mx}
+    if(f.mx&&f.mx>mx+1e-9){o.max=true;const t=stepFloor(f.mx,step);if(t>0&&t>mx+1e-9)o.oodai=t;mx=f.mx}
     return o})}
 // 全履歴から殿堂の出来事を作る（1日1種目につき最高の1件）
 function scanHistory(){
-  const step=S.settings.step||10,run={},events=[],best={};
+  const step=stepKg(),run={},events=[],best={};
   Object.keys(S.days).sort().forEach(d=>S.days[d].forEach(e=>{
     const r=run[e.name]||(run[e.name]={rm:0,mx:0,has:false});
     let dayMx=0,dayRm=0,dayR=null,dayHas=false;
@@ -156,7 +179,7 @@ function scanHistory(){
     const B=best[e.name]||(best[e.name]={name:e.name,mx:0,mxDate:null,rm:0,rmDate:null,maxes:[],oodai:[]});
     if(r.has&&dayMx>r.mx+1e-9){
       events.push({kind:"max",name:e.name,date:d,value:dayMx,prev:r.mx,r:dayR});B.maxes.push({date:d,value:dayMx});
-      const t=Math.floor(dayMx/step+1e-9)*step;
+      const t=stepFloor(dayMx,step);
       if(t>0&&t>r.mx+1e-9){events.push({kind:"oodai",name:e.name,date:d,value:t,actual:dayMx,prev:r.mx,r:dayR});B.oodai.push({date:d,value:t})}
     }
     if(dayMx>r.mx){r.mx=dayMx}if(dayRm>r.rm){r.rm=dayRm}
@@ -197,12 +220,12 @@ function render(){
   document.getElementById("nav").innerHTML=TABS.map(([k,l,c])=>`<button data-a="tab" data-v="${k}" aria-current="${S.tab===k}" style="--tc:var(${c})"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}</button>`).join("");
   $main.innerHTML=({log:vLog,cal:vCal,graph:vGraph,hall:vHall,rv:vRv,menu:vMenu,friends:window.vFriends||vLog})[S.tab]();
 }
-function wText(name,s){if(isBW(name))return s.w>0?`自重+${fmt(s.w)}`:"自重";return s.w==null?"-":fmt(s.w)}
+function wText(name,s){if(isBW(name))return s.w>0?`自重+${wf(s.w)}`:"自重";return s.w==null?"-":wf(s.w)}
 function labels(e,j,flags,st){
   const f=flags[j],s=e.sets[j];let h="";
-  if(f.f.rm!=null){const top=st.rm>0&&Math.abs(f.f.rm-st.rm)<1e-9;h+=`<span class="one${top?" best1":""}">1RM ${fmt(f.f.rm)}</span>`}
+  if(f.f.rm!=null){const top=st.rm>0&&Math.abs(f.f.rm-st.rm)<1e-9;h+=`<span class="one${top?" best1":""}">1RM ${wf(f.f.rm)}</span>`}
   if(s.a)h+=`<span class="pr as">補助</span>`;
-  if(f.oodai)h+=`<span class="pr oodai">${fmt(f.oodai)}kg突破</span>`;
+  if(f.oodai)h+=`<span class="pr oodai">${wf(f.oodai)}kg突破</span>`;
   else if(f.max)h+=`<span class="pr maxup">MAX更新</span>`;
   if(f.rm)h+=`<span class="pr rmup">RM更新</span>`;
   return h;
@@ -210,8 +233,8 @@ function labels(e,j,flags,st){
 function editor(e,i,j){
   const s=e.sets[j],bw=isBW(e.name),body=bw?bwAt(S.date):null;
   return `<div class="ed" id="ed">
-    <div class="ed-line"><label for="ed-w">${bw?"加重":"重量"}</label><input id="ed-w" data-f="ew" inputmode="decimal" value="${s.w??""}" placeholder="0"><span class="unit">kg</span>
-      <span class="ed-note${bw&&!body?" warn":""}">${bw?(body?`体重 ${fmt(body)}kg ＋ 加重 = ${fmt(body+(s.w||0))}kg`:"体重が未入力です"):""}</span>${bw&&!body?`<button class="btn sm" data-a="bwopen" style="border-color:var(--accent);color:var(--accent)">体重を入れる</button>`:""}</div>
+    <div class="ed-line"><label for="ed-w">${bw?"加重":"重量"}</label><input id="ed-w" data-f="ew" inputmode="decimal" value="${inW(s.w)}" placeholder="0"><span class="unit">kg</span>
+      <span class="ed-note${bw&&!body?" warn":""}">${bw?(body?`体重 ${wf(body)}kg ＋ 加重 = ${wf(body+(s.w||0))}kg`:"体重が未入力です"):""}</span>${bw&&!body?`<button class="btn sm" data-a="bwopen" style="border-color:var(--accent);color:var(--accent)">体重を入れる</button>`:""}</div>
     <div class="steps">${W_STEPS.map(v=>`<button class="m" data-a="wstep" data-v="-${v}" aria-label="${v}キロ減らす">−${v}</button>`).join("")}${W_STEPS.map(v=>`<button class="p" data-a="wstep" data-v="${v}" aria-label="${v}キロ増やす">＋${v}</button>`).join("")}</div>
     <div class="ed-line"><label for="ed-r">回数</label><button class="btn" data-a="rstep" data-v="-1" aria-label="1回減らす">−1</button><input id="ed-r" data-f="er" inputmode="numeric" value="${s.r??""}" placeholder="-"><button class="btn" data-a="rstep" data-v="1" aria-label="1回増やす">＋1</button><span class="unit">回</span></div>
     <div class="reps">${R_CHIPS.map(v=>`<button data-a="rset" data-v="${v}" class="${s.r===v?"on":""}">${v}</button>`).join("")}</div>
@@ -243,7 +266,7 @@ function exCard(e,i){
     const st=exStats(e,S.date),pv=prevOf(e.name,S.date);
     return `<section class="ex" style="--pc:var(--p-cardio)">
     <header><span class="chip">有酸素</span><h3>${esc(e.name)}</h3><span class="rm"><b>${st.time}</b>分${st.dist?` <b>${fmt(st.dist)}</b>km`:""}${(()=>{const kt=e.sets.reduce((a,s)=>{const k=kcalOf(e.name,s,S.date);return a+(k&&k.kcal||0)},0);return kt?` <b>約${fmt(kt)}</b>kcal`:""})()}</span></header>
-    <div class="prev"><span>${pv?`前回 ${md(pv.date)}　${pv.e.sets.map(s=>setText(e.name,s)).join("、")}`:"前回の記録なし"}</span>${pv?`<button class="btn sm" data-a="copyprev" data-i="${i}">前回をコピー</button>`:""}</div>
+    <div class="prev"><span>${pv?`前回 ${md(pv.date)}　${pv.e.sets.map(s=>setText(e.name,s)).join(SEP)}`:"前回の記録なし"}</span>${pv?`<button class="btn sm" data-a="copyprev" data-i="${i}">前回をコピー</button>`:""}</div>
     <div class="sets">${e.sets.map((s,j)=>cardioRow(e,i,j,S.sel&&S.sel.i===i&&S.sel.j===j)).join("")}</div>
     <div class="row" style="margin-top:8px"><button class="btn sm grad" data-a="addset" data-i="${i}">＋ 追加</button>
     <button class="btn sm" data-a="delex" data-i="${i}">${S.armed==="ex"+i?"もう一度押すと外す":"この種目を外す"}</button></div>
@@ -257,9 +280,9 @@ function exCard(e,i){
       <span class="v"><b>${s.r??"-"}</b><small>回</small></span>
       <span class="ow">${labels(e,j,flags,st)}</span>
       <button class="x" data-a="delset" data-i="${i}" data-j="${j}" aria-label="${j+1}セット目を消す">×</button></div>${on?editor(e,i,j):""}`}).join("");
-  const pvTxt=pv?`前回 ${md(pv.date)}　${pv.e.sets.map(s=>setText(e.name,s)).join("、")}`:"前回の記録なし";
+  const pvTxt=pv?`前回 ${md(pv.date)}　${pv.e.sets.map(s=>setText(e.name,s)).join(SEP)}`:"前回の記録なし";
   return `<section class="ex" style="--pc:var(${PVAR[p]})">
-    <header><span class="chip">${esc(p)}</span>${bw?`<span class="chip bw">自重</span>`:""}<h3>${esc(e.name)}</h3><span class="rm">RM <b>${st.rm?fmt(st.rm):"-"}</b> kg</span></header>
+    <header><span class="chip">${esc(p)}</span>${bw?`<span class="chip bw">自重</span>`:""}<h3>${esc(e.name)}</h3><span class="rm">RM <b>${st.rm?wf(st.rm):"-"}</b> kg</span></header>
     <div class="prev"><span>${esc(pvTxt)}</span>${pv?`<button class="btn sm" data-a="copyprev" data-i="${i}">前回をコピー</button>`:""}</div>
     <div class="sets">${rows}</div>
     <div class="row" style="margin-top:8px"><button class="btn sm grad" data-a="addset" data-i="${i}">＋ セット</button>
@@ -297,7 +320,7 @@ function vLog(){
   const firstTime=UI2&&!Object.keys(S.days).length;
   const otherDay=UI2&&S.date!==today()?(()=>{const n=diffDays(S.date,today());return `<div class="banner"><b>${md(S.date)}（${n===1?"昨日":n>1?n+"日前":-n+"日後"}）の記録を入力しています</b><button class="btn sm" data-a="today">今日にもどる</button></div>`})():"";
   const guide=firstTime?`<div class="card guide" style="border-left:4px solid var(--accent)"><h2>はじめての方へ：3ステップで記録</h2>
-    <ol><li><b>部位</b>をえらぶ（胸・背中・脚…）</li><li><b>種目</b>をタップ（ベンチプレスなど）</li><li><b>重さと回数</b>を入れて「完了」</li></ol>
+    <ol><li><b>部位をえらぶ</b>（胸・背中・脚…）</li><li><b>種目をタップ</b>（ベンチプレスなど）</li><li><b>重さと回数を入れて</b>「完了」</li></ol>
     <p class="muted" style="margin:0">↓ 下の「種目を足す」から始めます。</p></div>`:"";
   const newEx=`<div class="row" style="margin-top:12px"><input class="field" id="add-new" placeholder="新しい種目名" style="flex:1" aria-label="新しい種目名">
     <select class="field" id="add-part" aria-label="部位"><option value="">部位は自動</option>${PARTS.map(p=>`<option>${p}</option>`).join("")}</select>
@@ -313,9 +336,9 @@ function vLog(){
     <div class="lbl" style="margin-top:4px">${wk.now>=wk.goal?"今週の目標達成！":`あと${wk.goal-wk.now}回で達成`}</div></div>
     <div class="streak">${FLAME}<b>${wk.streak}</b><span>週連続</span></div></div>
   ${since.length?`<div class="since" aria-label="部位ごとの前回から">${since.map(x=>`<span class="sc${x.days>=7?" long":""}" style="--pc:var(${PVAR[x.p]})"><i class="dot"></i>${x.p} <b>${x.days===0?"今日":x.days+"日前"}</b></span>`).join("")}</div>`:""}
-  ${UI2&&!list.length?"":`<div class="tiles"><div class="tile t1"><b>${fmt(st.vol)}</b><span>総負荷量 kg</span></div><div class="tile t2"><b>${st.sets}</b><span>セット</span></div>
+  ${UI2&&!list.length?"":`<div class="tiles"><div class="tile t1"><b>${UNIT==="lb"?fmt(Math.round(dw(st.vol))):wf(st.vol)}</b><span>総負荷量 kg</span></div><div class="tile t2"><b>${st.sets}</b><span>セット</span></div>
     <div class="tile t3"><b>${list.length}</b><span>種目</span></div>
-    <button class="tile t4" data-a="bwopen" aria-label="体重を入力"><b>${body!=null?fmt(body):"--"}</b><span>体重 kg ${body==null&&bodyAt!=null?"(未)":"✎"}</span></button></div>`}
+    <button class="tile t4" data-a="bwopen" aria-label="体重を入力"><b>${body!=null?wf(body):"--"}</b><span>体重 kg ${body==null&&bodyAt!=null?"(未)":"✎"}</span></button></div>`}
   ${S.bwEdit?`<div class="card" id="bwcard" style="border-left:4px solid var(--p-abs)"><h2>${md(S.date)}の体重</h2>${bwEditor(S.date,false)}
     <p class="muted" style="margin:8px 0 0">自重種目の重さは「体重＋加重」で計算します。入れていない日は直前に入れた体重を使います。</p></div>`
     :(!Object.keys(S.bw).length&&list.some(e=>isBW(e.name))?`<div class="banner" style="border-left-color:var(--p-abs)"><b>体重を入れると、自重種目の総負荷量とRMが計算されます</b><button class="btn sm" data-a="bwopen">体重を入れる</button></div>`:"")}
@@ -328,7 +351,7 @@ function vLog(){
 function calBg(parts){if(parts.length===1)return `var(${PVAR[parts[0]]})`;const n=parts.length;return "linear-gradient(135deg,"+parts.map((p,k)=>`var(${PVAR[p]}) ${k*100/n}% ${(k+1)*100/n}%`).join(",")+")"}
 function vCal(){
   const[y,m]=S.month.split("-").map(Number),first=new Date(y,m-1,1),n=new Date(y,m,0).getDate(),t=today(),wk=weekInfo();
-  let cells="月火水木金土日".split("").map((w,k)=>`<span class="wd${k===5?" sat":k===6?" sun":""}">${w}</span>`).join("");
+  let cells=((window.I18N&&I18N.wd)||"月火水木金土日".split("")).map((w,k)=>`<span class="wd${k===5?" sat":k===6?" sun":""}">${w}</span>`).join("");
   for(let i=0;i<(first.getDay()+6)%7;i++)cells+=`<button class="blank" tabindex="-1" aria-hidden="true"></button>`;
   let days=0,vol=0,sets=0;
   for(let d=1;d<=n;d++){const k=S.month+"-"+pad(d),list=(S.days[k]||[]).filter(e=>e.sets.length);let dots="",style="";
@@ -347,7 +370,7 @@ function vCal(){
     ${picker}
     <div class="cal">${cells}</div>
     <div class="legend">${PARTS.map(p=>`<span><i class="dot" style="--pc:var(${PVAR[p]})"></i>${p}</span>`).join("")}</div></div>
-  <div class="tiles" style="grid-template-columns:repeat(3,1fr)"><div class="tile t1"><b>${days}</b><span>日トレーニング</span></div><div class="tile t2"><b>${fmt(vol/1000)}t</b><span>総負荷量</span></div><div class="tile t3"><b>${wk.streak}</b><span>週連続で目標達成</span></div></div>
+  <div class="tiles" style="grid-template-columns:repeat(3,1fr)"><div class="tile t1"><b>${days}</b><span>日トレーニング</span></div><div class="tile t2"><b>${UNIT==="lb"?fmt(Math.round(vol*KG2LB/100)/10)+"k lb":fmt(vol/1000)+"t"}</b><span>総負荷量</span></div><div class="tile t3"><b>${wk.streak}</b><span>週連続で目標達成</span></div></div>
   <button class="btn grad" data-a="monthcard" data-v="${S.month}" style="padding:12px" ${days?"":"disabled"}>${m}月の振り返りカードを作る</button>
   <p class="muted">日付を押すと、その日の記録を開きます。</p>`;
 }
@@ -379,7 +402,7 @@ function vGraph(){
   if(!S.gEx&&hasBW)S.gEx="__bw";
   const opts=(hasBW?`<option value="__bw"${S.gEx==="__bw"?" selected":""}>体重</option>`:"")+PARTS.map(p=>{const xs=names.filter(n=>partOf(n)===p);return xs.length?`<optgroup label="${p}">${xs.map(n=>`<option${n===S.gEx?" selected":""}>${esc(n)}</option>`).join("")}</optgroup>`:""}).join("");
   if(S.gEx==="__bw"){
-    const pts=Object.keys(S.bw).sort().map(d=>({d,v:S.bw[d]}));
+    const pts=Object.keys(S.bw).sort().map(d=>({d,v:dw(S.bw[d])}));
     return `<select class="field" id="g-ex" aria-label="種目">${opts}</select>
     <div class="card"><h2>体重（kg）</h2>${chart(pts,"--p-abs")}<p class="muted" style="margin:6px 0 0">${pts.length}回分。最新 ${fmt(pts[pts.length-1].v)}kg</p></div>`;
   }
@@ -394,38 +417,39 @@ function vGraph(){
     </tbody></table></div>`;
   }
   if(!METRICS.find(x=>x[0]===S.gMetric))S.gMetric="rm";
-  const m=METRICS.find(x=>x[0]===S.gMetric),ser=series(S.gEx),pts=ser.map(s=>({d:s.d,v:s[m[0]]}));
+  const m=METRICS.find(x=>x[0]===S.gMetric),ser=series(S.gEx),pts=ser.map(s=>({d:s.d,v:m[2]==="kg"?dw(s[m[0]]):s[m[0]]}));
   const best=Math.max(...pts.map(p=>p.v));
   return `<select class="field" id="g-ex" aria-label="種目">${opts}</select>
   <div class="seg">${METRICS.map(x=>`<button data-a="metric" data-v="${x[0]}" aria-pressed="${x[0]===S.gMetric}">${x[1]}</button>`).join("")}</div>
   <div class="card"><h2>${esc(S.gEx)}　${m[1]}（${m[2]}）</h2>${chart(pts,PVAR[partOf(S.gEx)])}
-    <p class="muted" style="margin:6px 0 0">${pts.length}回分。自己ベスト ${fmt(best)} ${m[2]}${pts.length<3?"。記録が増えるほど線が育ちます。":""}</p></div>
+    <p class="muted" style="margin:6px 0 0">${pts.length}回分。自己ベスト ${fmt(best)} ${m[2]}${pts.length<3?"<span>。記録が増えるほど線が育ちます。</span>":""}</p></div>
   <div class="card"><table><thead><tr><th>日付</th><th class="r">RM</th><th class="r">負荷量</th><th class="r">セット</th><th class="r">最大kg</th></tr></thead><tbody>
-    ${ser.slice().reverse().slice(0,12).map(s=>`<tr><td>${md(s.d)}</td><td class="r">${fmt(s.rm)}</td><td class="r">${fmt(s.vol)}</td><td class="r">${s.sets}</td><td class="r">${fmt(s.maxw)}</td></tr>`).join("")}
+    ${ser.slice().reverse().slice(0,12).map(s=>`<tr><td>${md(s.d)}</td><td class="r">${wf(s.rm)}</td><td class="r">${wf(s.vol)}</td><td class="r">${s.sets}</td><td class="r">${wf(s.maxw)}</td></tr>`).join("")}
   </tbody></table></div>`;
 }
 let HALL=[];
 function vHall(){
-  const{events,best}=scanHistory(),step=S.settings.step||10;
+  const{events,best}=scanHistory(),step=stepDisp();
   const oodai=events.filter(e=>e.kind==="oodai").reverse(),maxes=events.filter(e=>e.kind==="max");
   HALL=events.slice();
   const bests=Object.values(best).filter(b=>b.mx||b.rm).sort((a,b)=>PARTS.indexOf(partOf(a.name))-PARTS.indexOf(partOf(b.name))||b.mx-a.mx);
   return `<div class="hall-top"><div class="tile t2"><b>${oodai.length}</b><span>大台突破</span></div><div class="tile t1"><b>${maxes.length}</b><span>MAX更新</span></div><div class="tile t3"><b>${bests.length}</b><span>記録中の種目</span></div></div>
   <div class="card"><h2>大台突破の殿堂（${step}kgごと）</h2>
-    ${oodai.length?oodai.map(ev=>`<div class="medal" style="margin-bottom:8px"><div class="coin"><b>${fmt(ev.value)}</b><small>kg</small></div>
-      <div class="info"><strong>${esc(ev.name)}</strong><span>${ymd(ev.date)}　${fmt(ev.actual)}kg × ${ev.r}回（前 ${fmt(ev.prev)}kg）</span></div>
+    ${oodai.length?oodai.map(ev=>`<div class="medal" style="margin-bottom:8px"><div class="coin"><b>${wf(ev.value)}</b><small>kg</small></div>
+      <div class="info"><strong>${esc(ev.name)}</strong><span>${ymd(ev.date)}　${wf(ev.actual)}kg × ${ev.r}回（前 ${wf(ev.prev)}kg）</span></div>
       <button class="btn sm" data-a="shareev" data-v="${HALL.indexOf(ev)}">画像</button></div>`).join(""):`<p class="empty">まだありません。${step}kgの区切りを初めて越えた日がここに刻まれます。</p>`}
     <p class="muted" style="margin:0">区切りの幅は「メニュー → 目標・体重」で変えられます。最初の記録の日は比べる相手がいないので数えません。</p></div>
   <h2 style="margin:4px 0 0">種目ごとの自己ベスト</h2>
   ${bests.length?bests.map(b=>{const p=partOf(b.name);return `<section class="card best" style="--pc:var(${PVAR[p]})">
     <div class="row"><span class="chip">${p}</span><strong style="flex:1">${esc(b.name)}</strong></div>
-    <div class="nums"><div>MAX（実重量）<b>${b.mx?fmt(b.mx)+"kg":"-"}</b>${b.mxDate?md(b.mxDate):""}</div><div>推定1RM<b>${b.rm?fmt(b.rm)+"kg":"-"}</b>${b.rmDate?md(b.rmDate):""}</div></div>
-    ${b.oodai.length?`<div class="badges">${b.oodai.map(o=>`<span class="badge" title="${ymd(o.date)}">${fmt(o.value)}</span>`).join("")}</div>`:""}
-    ${b.maxes.length?`<div class="hist">${b.maxes.slice(-4).reverse().map(x=>{const ev=events.find(e=>e.kind==="max"&&e.name===b.name&&e.date===x.date);return `<div><span>${ymd(x.date)}</span><b>${fmt(x.value)}kg</b><span>MAX更新</span><button class="btn sm" data-a="shareev" data-v="${HALL.indexOf(ev)}">画像</button></div>`}).join("")}</div>`:""}
+    <div class="nums"><div>MAX（実重量）<b>${b.mx?wf(b.mx)+"kg":"-"}</b>${b.mxDate?md(b.mxDate):""}</div><div>推定1RM<b>${b.rm?wf(b.rm)+"kg":"-"}</b>${b.rmDate?md(b.rmDate):""}</div></div>
+    ${b.oodai.length?`<div class="badges">${b.oodai.map(o=>`<span class="badge" title="${ymd(o.date)}">${wf(o.value)}</span>`).join("")}</div>`:""}
+    ${b.maxes.length?`<div class="hist">${b.maxes.slice(-4).reverse().map(x=>{const ev=events.find(e=>e.kind==="max"&&e.name===b.name&&e.date===x.date);return `<div><span>${ymd(x.date)}</span><b>${wf(x.value)}kg</b><span>MAX更新</span><button class="btn sm" data-a="shareev" data-v="${HALL.indexOf(ev)}">画像</button></div>`}).join("")}</div>`:""}
   </section>`}).join(""):`<p class="empty">記録が入ると、ここに自己ベストが並びます。</p>`}`;
 }
 function vMenu(){
-  return `<div class="seg">${MENU.map(([k,l])=>`<button data-a="menu" data-v="${k}" aria-pressed="${S.menu===k}">${l}</button>`).join("")}</div>`+({imp:vImp,ex:vEx,goal:vGoal,data:vData})[S.menu]();
+  const lang=(window.I18N&&I18N.enabled)?`<div class="langrow" role="group" aria-label="言語 / Language"><span>言語 / Language</span><button data-a="lang" data-v="ja" aria-pressed="${I18N.lang==="ja"}">日本語</button><button data-a="lang" data-v="en" aria-pressed="${I18N.lang==="en"}">English</button></div>`+(I18N.lang==="en"?`<div class="langrow" role="group" aria-label="Weight unit"><span>Weight unit</span><button data-a="unit" data-v="kg" aria-pressed="${UNIT==="kg"}">k⁠g</button><button data-a="unit" data-v="lb" aria-pressed="${UNIT==="lb"}">lb</button></div>`:""):"";
+  return lang+`<div class="seg">${MENU.map(([k,l])=>`<button data-a="menu" data-v="${k}" aria-pressed="${S.menu===k}">${l}</button>`).join("")}</div>`+({imp:vImp,ex:vEx,goal:vGoal,data:vData})[S.menu]();
 }
 function setWarn(s){if(!(s.w>0))return true;if(s.r!=null&&!(s.r>0))return true;if(s.rm!=null&&s.r>0){const c=rmOf(s.w,s.r);if(Math.abs(c-s.rm)>0.02)return true}return false}
 function vImp(){
@@ -433,7 +457,7 @@ function vImp(){
   const items=I.items.map((d,k)=>{const warn=d.exercises.reduce((a,e)=>a+e.sets.filter(setWarn).length,0);
     return `<section class="card imp-day"><div class="row"><input class="field num" type="date" id="imp-date-${k}" data-f="impdate" data-k="${k}" value="${d.date||""}" aria-label="日付">
       ${S.days[d.date]?`<span class="muted">記録あり。同じ種目は置き換え</span>`:""}${!d.date?`<span class="bad">日付を入れてください</span>`:""}</div>
-      <ul>${d.exercises.map(e=>`<li><strong>${esc(e.name)}</strong>　${e.sets.map(s=>`<span class="${setWarn(s)?"bad":""}">${fmt(s.w)}×${s.r??"-"}</span>`).join("、")}</li>`).join("")}</ul>
+      <ul>${d.exercises.map(e=>`<li><strong>${esc(e.name)}</strong>　${e.sets.map(s=>`<span class="${setWarn(s)?"bad":""}">${wf(s.w)}×${s.r??"-"}</span>`).join(SEP)}</li>`).join("")}</ul>
       ${warn?`<p class="bad" style="font-size:13px">赤字の${warn}セットは読み取りが怪しいです。保存後に記録画面で直せます。</p>`:`<p class="muted">画面の1RM表示と計算が全セット一致しました。</p>`}
       <div class="row"><button class="btn pri sm" data-a="impsave" data-k="${k}" ${d.date?"":"disabled"}>この日を保存</button><button class="btn sm" data-a="impdrop" data-k="${k}">捨てる</button></div></section>`}).join("");
   const pct=I.total?Math.round(I.done/I.total*100):0;
@@ -474,20 +498,20 @@ function bwEditor(date,withDate){
   const v=S.bw[date]??bwAt(date)??"";
   return `<div class="bwed">
     ${withDate?`<div class="ed-line"><label for="bw-date">日付</label><input class="field num" type="date" id="bw-date" data-f="bwdate" value="${date}" style="width:auto;font-size:18px"></div>`:""}
-    <div class="ed-line"><label for="bw-in">体重</label><input id="bw-in" inputmode="decimal" value="${v}" placeholder="例 72.5"><span class="unit">kg</span></div>
-    <div class="steps">${[-1,-0.5,-0.1].map(x=>`<button class="m" data-a="bwstep" data-v="${x}">${x}</button>`).join("")}<span></span>${[0.1,0.5,1].map(x=>`<button class="p" data-a="bwstep" data-v="${x}" style="--pc:var(--p-abs)">+${x}</button>`).join("")}<button class="btn pri" data-a="bwsave" data-v="${date}">保存</button></div>
+    <div class="ed-line"><label for="bw-in">体重</label><input id="bw-in" inputmode="decimal" value="${inW(v)}" placeholder="例 72.5"><span class="unit">kg</span></div>
+    <div class="steps">${BW_STEPS_M.map(x=>`<button class="m" data-a="bwstep" data-v="${x}">${x}</button>`).join("")}<span></span>${BW_STEPS_P.map(x=>`<button class="p" data-a="bwstep" data-v="${x}" style="--pc:var(--p-abs)">+${x}</button>`).join("")}<button class="btn pri" data-a="bwsave" data-v="${date}">保存</button></div>
   </div>`;
 }
 function vGoal(){
-  const g=S.settings.goal||3,step=S.settings.step||10,bwList=Object.keys(S.bw).sort().reverse().slice(0,8),bd=S.bwDate||today();
+  const g=S.settings.goal||3,step=stepDisp(),bwList=Object.keys(S.bw).sort().reverse().slice(0,8),bd=S.bwDate||today();
   return `<div class="card" style="border-left:4px solid var(--p-abs)"><h2>体重を記録</h2>${bwEditor(bd,true)}
     <p class="muted" style="margin:8px 0 0">自重の種目（懸垂・ディップスなど）は「その日の体重＋加重」で計算します。入れていない日は、直前に入れた体重を使います。${Object.keys(S.bw).length?"":"<b style=\"color:var(--accent)\">まだ1回も入っていません。</b>"}</p></div>
   <div class="card"><h2>週の目標回数</h2><div class="stepper"><button class="btn" data-a="goal" data-v="-1" aria-label="1回減らす">−</button><b>${g}</b><span>回 / 週（月曜はじまり）</span><button class="btn" data-a="goal" data-v="1" aria-label="1回増やす">＋</button></div></div>
-  <div class="card"><h2>大台の区切り</h2><div class="seg">${[5,10,20].map(v=>`<button data-a="step" data-v="${v}" aria-pressed="${step===v}">${v}kgごと</button>`).join("")}</div>
+  <div class="card"><h2>大台の区切り</h2><div class="seg">${STEP_OPTS.map(v=>`<button data-a="step" data-v="${v}" aria-pressed="${step===v}">${v}kgごと</button>`).join("")}</div>
     <p class="muted" style="margin:8px 0 0">MAXがこの区切りを初めて越えると、特別な演出が出て殿堂に残ります。</p></div>
   <div class="card"><h2>音</h2><div class="row"><button class="toggle" data-a="sound" aria-pressed="${soundOn()}" style="flex:none">${soundOn()?"音あり":"音なし"}</button><span class="muted" style="flex:1">記録更新と目標達成の時だけ、短い音が鳴ります。マナーモード中は鳴らないことがあります。</span></div>
     ${soundOn()?`<div class="row" style="margin-top:10px"><span class="muted">試しに鳴らす</span><button class="btn sm" data-a="soundtest" data-v="rm">RM更新</button><button class="btn sm" data-a="soundtest" data-v="max">MAX更新</button><button class="btn sm" data-a="soundtest" data-v="oodai">大台突破</button><button class="btn sm" data-a="soundtest" data-v="goal">週の目標</button></div>`:""}</div>
-  <div class="card"><h2>体重の記録</h2>${bwList.length?`<table><tbody>${bwList.map(d=>`<tr><td>${ymd(d)}</td><td class="r">${fmt(S.bw[d])} kg</td><td style="width:2em"><button class="x" data-a="bwdel" data-v="${d}" aria-label="${ymd(d)}の体重を消す">×</button></td></tr>`).join("")}</tbody></table>`:`<p class="empty">記録画面の「体重」から入れられます。</p>`}</div>`;
+  <div class="card"><h2>体重の記録</h2>${bwList.length?`<table><tbody>${bwList.map(d=>`<tr><td>${ymd(d)}</td><td class="r">${wf(S.bw[d])} kg</td><td style="width:2em"><button class="x" data-a="bwdel" data-v="${d}" aria-label="${ymd(d)}の体重を消す">×</button></td></tr>`).join("")}</tbody></table>`:`<p class="empty">記録画面の「体重」から入れられます。</p>`}</div>`;
 }
 function vData(){
   const cloud=!!A.user;
@@ -533,7 +557,7 @@ async function aiRead(file,signal){
 function cleanDays(v){
   const out=[];(v&&Array.isArray(v.days)?v.days:[]).forEach(d=>{
     const date=typeof d.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d.date)?d.date:"";
-    const exercises=(Array.isArray(d.exercises)?d.exercises:[]).map(e=>({name:String(e.name||"").trim().slice(0,60),
+    const exercises=(Array.isArray(d.exercises)?d.exercises:[]).map(e=>({name:canon(String(e.name||"").trim().slice(0,60)),
       sets:(Array.isArray(e.sets)?e.sets:[]).map(s=>({w:Number(s.w),r:s.r==null?null:Math.round(Number(s.r)),rm:s.rm==null?null:Number(s.rm)})).filter(s=>!isNaN(s.w))})).filter(e=>e.name&&e.sets.length);
     if(exercises.length)out.push({date,exercises})});
   return out;
@@ -657,16 +681,16 @@ async function recordImage(ev){
   else{x.lineWidth=4;x.strokeStyle=ac;x.stroke();txt(x,KIND[ev.kind].k,W/2,267,44,900,FB,ac,"center")}
   txt(x,KIND[ev.kind].e.split("").join(String.fromCharCode(8202)),W/2,380,64,800,FD,dark?"#ffd84d":ink,"center");
   // big number
-  const val=fmt(ev.value);let s=fit(x,val,820,400,800,FD);x.font=`800 ${s}px ${FD}`;const vw=x.measureText(val).width;
+  const val=wf(ev.value);let s=fit(x,val,820,400,800,FD);x.font=`800 ${s}px ${FD}`;const vw=x.measureText(val).width;
   x.font=`700 90px ${FD}`;const kw=x.measureText("kg").width;const sx=(W-vw-kw-10)/2;
   if(dark){const gg=x.createLinearGradient(0,420,0,780);gg.addColorStop(0,"#fffbe6");gg.addColorStop(.45,"#ffd84d");gg.addColorStop(1,"#ff8a00");x.shadowColor="rgba(255,170,0,.6)";x.shadowBlur=40;txt(x,val,sx,760,s,800,FD,gg)}
   else txt(x,val,sx,760,s,800,FD,ac);
   x.shadowBlur=0;txt(x,"kg",sx+vw+10,760,90,700,FD,dark?"#ffd84d":ink);
-  if(dark)txt(x,`${fmt(ev.value)}kg CLUB`,W/2,850,60,800,FD,"#ffd84d","center");
+  if(dark)txt(x,`${wf(ev.value)}kg CLUB`,W/2,850,60,800,FD,"#ffd84d","center");
   // exercise
   rr(x,(W-320)/2,dark?895:840,320,8,4);x.fillStyle=PHEX[p];x.fill();
   txt(x,ev.name,W/2,dark?990:960,76,900,FB,dark?"#fff4d6":ink,"center",900);
-  const sub=ev.kind==="rm"?`${fmt(ev.w)}kg × ${ev.r}回　（前 ${fmt(ev.prev)}kg → ＋${fmt(ev.value-ev.prev)}kg）`:ev.kind==="oodai"?`${fmt(ev.actual)}kg × ${ev.r}回　（前 ${fmt(ev.prev)}kg）`:`${fmt(ev.prev)}kg → ${fmt(ev.value)}kg　${ev.r}回`;
+  const sub=ev.kind==="rm"?`${wf(ev.w)}kg × ${ev.r}回　（前 ${wf(ev.prev)}kg → ＋${wf(ev.value-ev.prev)}kg）`:ev.kind==="oodai"?`${wf(ev.actual)}kg × ${ev.r}回　（前 ${wf(ev.prev)}kg）`:`${wf(ev.prev)}kg → ${wf(ev.value)}kg　${ev.r}回`;
   txt(x,sub,W/2,dark?1070:1050,44,700,FB,dark?"rgba(255,244,214,.85)":soft,"center",940);
   if(ev.rank){const rt=`${ev.rankRM?"推定1RMで":"筋トレしている人の中で"}  上位 ${ev.rank}`;x.font=`900 46px ${FB}`;const rw=Math.min(W-140,x.measureText(rt).width+70);
     rr(x,(W-rw)/2,H-262,rw,74,10);x.fillStyle=dark?"rgba(255,216,77,.16)":"rgba(255,255,255,.08)";x.fill();x.lineWidth=2;x.strokeStyle=dark?"#ffd84d":ac;x.stroke();
@@ -686,12 +710,12 @@ async function monthImage(ym){
   txt(x,`${y}　${m}月の振り返り`,70,110,40,700,FB,"rgba(255,255,255,.8)");
   txt(x,APP_NAME,W-70,110,36,400,FL,"rgba(255,255,255,.8)","right");
   txt(x,MN,66,250,170,800,FD,"#ffffff","left",950);
-  const tiles=[["トレーニング日数",String(ds.length),"日","#ff4b1f"],["総負荷量",fmt(Math.round(vol/100)/10),"t","#ffc21a"],["セット数",String(sets),"set","#2f7bff"],["MAX更新",String(prs),"回","#14b8e6"]];
+  const tiles=[["トレーニング日数",String(ds.length),"日","#ff4b1f"],["総負荷量",UNIT==="lb"?fmt(Math.round(vol*KG2LB/100)/10):fmt(Math.round(vol/100)/10),UNIT==="lb"?"k lb":"t","#ffc21a"],["セット数",String(sets),"set","#2f7bff"],["MAX更新",String(prs),"回","#14b8e6"]];
   tiles.forEach((t,k)=>{const X=70+(k%2)*480,Y=300+Math.floor(k/2)*190;rr(x,X,Y,460,170,10);x.fillStyle="#17191f";x.fill();x.fillStyle=t[3];x.fillRect(X,Y,460,8);
     txt(x,t[0],X+30,Y+58,32,700,FB,"rgba(255,255,255,.6)");x.font=`800 104px ${FD}`;const nw=x.measureText(t[1]).width;txt(x,t[1],X+28,Y+154,104,800,FD,"#fff");txt(x,t[2],X+36+nw,Y+154,44,700,FD,"rgba(255,255,255,.6)")});
   // mini calendar
   const cx0=70,cy0=720,cw=(W-140)/7,ch=54,first=(new Date(y,m-1,1).getDay()+6)%7;
-  "月火水木金土日".split("").forEach((w,k)=>txt(x,w,cx0+cw*k+cw/2,cy0-12,26,700,FB,"rgba(255,255,255,.55)","center"));
+  ((window.I18N&&I18N.wd)||"月火水木金土日".split("")).forEach((w,k)=>txt(x,w,cx0+cw*k+cw/2,cy0-12,26,700,FB,"rgba(255,255,255,.55)","center"));
   for(let d=1;d<=n;d++){const k=first+d-1,X=cx0+(k%7)*cw+4,Y=cy0+Math.floor(k/7)*ch,key=ym+"-"+pad(d),list=(S.days[key]||[]).filter(e=>e.sets.length);
     rr(x,X,Y,cw-8,ch-8,6);
     if(list.length){const ps=[...new Set(list.map(e=>partOf(e.name)))];const g=x.createLinearGradient(X,Y,X+cw-8,Y+ch-8);ps.forEach((p,i)=>{g.addColorStop(i/ps.length,PHEX[p]);g.addColorStop((i+1)/ps.length-.0001,PHEX[p])});x.fillStyle=g;x.fill();txt(x,String(d),X+(cw-8)/2,Y+37,30,800,FD,"#fff","center")}
@@ -709,7 +733,7 @@ async function monthImage(ym){
   txt(x,"今月のハイライト",70,hy,30,700,FB,"rgba(255,255,255,.7)");
   top.forEach((e,k)=>{const y=hy+50+k*46;
     txt(x,e.kind==="oodai"?"大台突破":"MAX更新",70,y,34,900,FB,e.kind==="oodai"?"#ffd84d":"#ff4b1f");
-    txt(x,`${e.name}　${fmt(e.kind==="oodai"?e.value:e.value)}kg`,270,y,34,900,FB,"#fff","left",W-340)});
+    txt(x,`${e.name}　${wf(e.kind==="oodai"?e.value:e.value)}kg`,270,y,34,900,FB,"#fff","left",W-340)});
   if(!top.length)txt(x,`${ds.length}日、積み上げた。`,70,hy+50,36,900,FB,"#fff");
   if(ct)txt(x,`有酸素　${ct}分${cd?"・"+fmt(r2(cd))+"km":""}`,70,hy+50+Math.max(1,top.length)*46,32,700,FB,"#ff6ec7");
   return c;
@@ -953,24 +977,24 @@ const liftOf=name=>Object.values(LIFTS).find(l=>l.re.test(name))||null;
 const GEN_OO=["この種目で初めての大台。ここから積み上げが始まる。","2つ目の大台。積み上げが形になってきた。","3つ目の大台。ここまで続けられる人は多くない。","4つ目の大台。この種目はもうあなたの武器。","5つ目以上の大台。この種目の殿堂入りは確実。"];
 const GEN_MAX=["昨日までの自分には上がらなかった重さ。","積み上げてきた日々が、この1回になった。","この重さを持ち上げたのは、人生で初めて。"];
 function cheer(c){
-  const L=liftOf(c.name),step=S.settings.step||10,best=c.max?c.max.value:null;
+  const L=liftOf(c.name),step=stepKg(),best=c.max?c.max.value:null;
   const evs=scanHistory().events.filter(e=>e.name===c.name);
   let msg,next=null;
   if(L){
     // 基準：筋トレしている人（男女）の中での順位。重さと順位を1文目に入れ、段階ごとの言葉を続ける
     const ref=c.max?c.max.value:c.rm.value,tier=L.ladder.filter(t=>t<=ref+1e-9).length;
-    if(c.max){msg=`${L.label}${fmt(ref)}kgは、筋トレしている人の中で上位${topPct(L,ref)}。${L.msg[tier]}`}
+    if(c.max){msg=`${L.label}${wf(ref)}kgは、筋トレしている人の中で上位${topPct(L,ref)}。${L.msg[tier]}`}
     else{ // 推定RMだけ更新：実重量のベストと比べて言葉を選ぶ
       const mx=c.rm.prevMx||0,reach=L.ladder.filter(t=>t>mx+1e-9&&t<=ref+1e-9).pop();
-      msg=`推定1RM ${fmt(ref)}kgは、筋トレしている人の中で上位${topPct(L,ref)}。`+(reach?`推定では、もう${L.label}${reach}kgに届いてる。あとは実際に上げるだけ。`:L.msg[tier]);
+      msg=`推定1RM ${wf(ref)}kgは、筋トレしている人の中で上位${topPct(L,ref)}。`+(reach?`推定では、もう${L.label}${wf(reach)}kgに届いてる。あとは実際に上げるだけ。`:L.msg[tier]);
     }
     const cur=Math.max(best||0,c.rm?c.rm.prevMx||0:0),nt=L.ladder.find(t=>t>cur+1e-9);
-    if(nt&&cur>0)next=`次の目安 ${nt}kg（上位${topPct(L,nt)}）まで あと${fmt(r2(nt-cur))}kg`;
+    if(nt&&cur>0)next=`次の目安 ${wf(nt)}kg（上位${topPct(L,nt)}）まで あと${wf(r2(nt-cur))}kg`;
   }else{
     if(c.oodai){const k=evs.filter(e=>e.kind==="oodai").length;msg=GEN_OO[Math.min(Math.max(k,1),GEN_OO.length)-1]}
     else if(c.max){const up=c.max.prev>0?(c.max.value-c.max.prev)/c.max.prev:0;msg=up>=0.1?`前回のベストから${Math.round(up*100)}%アップ。一気に伸びた。`:GEN_MAX[evs.filter(e=>e.kind==="max").length%GEN_MAX.length]}
     else msg="推定1RMが上がった。次は実際の重さで更新しよう。";
-    if(best){const nt=(Math.floor(best/step+1e-9)+1)*step;next=`次の大台 ${nt}kg まで あと${fmt(r2(nt-best))}kg`}
+    if(best){const nt=stepFloor(best,step)+step;next=`次の大台 ${wf(nt)}kg まで あと${wf(r2(nt-best))}kg`}
   }
   let rank=null,pop=null;
   if(L){const v=c.max?c.max.value:c.rm.value;rank=topPct(L,v);
@@ -996,28 +1020,28 @@ function showCele(c){
   let html;
   if(c.oodai){
     html=`<div class="rays"></div><canvas id="conf"></canvas><div class="oo" role="alertdialog" aria-label="大台突破"><span class="kick">大台突破</span>
-      <div class="num" id="oonum">${fmt(c.oodai)}</div><div class="club">kg CLUB</div>
-      <div class="exn">${esc(c.name)}</div><div class="from">これまでの最重量 ${fmt(c.max.prev)}kg → ${fmt(c.max.value)}kg（${c.r}回）</div>
+      <div class="num" id="oonum">${wf(c.oodai)}</div><div class="club">kg CLUB</div>
+      <div class="exn">${esc(c.name)}</div><div class="from">これまでの最重量 ${wf(c.max.prev)}kg → ${wf(c.max.value)}kg（${c.r}回）</div>
       <p class="msg2">${esc(c.msg).replace(/(上位[0-9]+%|上位1%以内)。/,'<b class="up">$1</b>。<br>')}</p>${c.pop?`<p class="pop">${esc(c.pop)}</p>`:""}${c.next?`<p class="nx">${esc(c.next)}</p>`:""}<div class="acts"><button class="ghost" data-a="celeshare">画像で残す</button><button data-a="celeclose">最高！</button></div></div>`;
   }else if(c.max){
     html=`<canvas id="conf"></canvas><div class="cc max" role="alertdialog" aria-label="自己最重量更新"><span class="kick">自己最重量 更新</span>
        <div class="big">おめでとう！</div><div class="eng">CONGRATULATIONS</div><p class="exn">${esc(c.name)}</p>
-       <div class="val">${fmt(c.max.value)}<small>kg</small></div>
-       <div class="from">これまでの最重量 ${fmt(c.max.prev)}kg → ${fmt(c.max.value)}kg（${c.r}回）</div>
-       ${c.rm?`<span class="also">推定1RMも更新　${fmt(c.rm.value)}kg</span>`:""}
+       <div class="val">${wf(c.max.value)}<small>kg</small></div>
+       <div class="from">これまでの最重量 ${wf(c.max.prev)}kg → ${wf(c.max.value)}kg（${c.r}回）</div>
+       ${c.rm?`<span class="also">推定1RMも更新　${wf(c.rm.value)}kg</span>`:""}
        <p class="msg2">${esc(c.msg).replace(/(上位[0-9]+%|上位1%以内)。/,'<b class="up">$1</b>。<br>')}</p>${c.pop?`<p class="pop">${esc(c.pop)}</p>`:""}${c.next?`<p class="nx">${esc(c.next)}</p>`:""}<div class="acts"><button class="ghost" data-a="celeshare">画像で残す</button><button data-a="celeclose">最高！</button></div></div>`;
   }else{
     html=`<canvas id="conf"></canvas><div class="cc rm" role="alertdialog" aria-label="推定RM更新"><span class="kick">推定RM 更新</span>
        <div class="big">NEW RECORD!</div><p class="exn">${esc(c.name)}</p>
-       <div class="val">${fmt(c.rm.value)}<small>kg</small></div>
-       <div class="from">${fmt(c.L)}kg × ${c.r}回　これまで ${fmt(c.rm.prev)}kg → ＋${fmt(c.rm.value-c.rm.prev)}kg</div>
+       <div class="val">${wf(c.rm.value)}<small>kg</small></div>
+       <div class="from">${wf(c.L)}kg × ${c.r}回　これまで ${wf(c.rm.prev)}kg → ＋${wf(c.rm.value-c.rm.prev)}kg</div>
        <p class="msg2">${esc(c.msg).replace(/(上位[0-9]+%|上位1%以内)。/,'<b class="up">$1</b>。<br>')}</p>${c.pop?`<p class="pop">${esc(c.pop)}</p>`:""}${c.next?`<p class="nx">${esc(c.next)}</p>`:""}<div class="acts"><button class="ghost" data-a="celeshare">画像で残す</button><button data-a="celeclose">ナイス！</button></div></div>`;
   }
   el.className="";el.innerHTML=html;void el.offsetWidth;el.className="show"+(c.oodai?" oodai":"");
   playSound(c.oodai?"oodai":c.max?"max":"rm");
   try{navigator.vibrate&&navigator.vibrate(c.oodai?[80,60,80,60,300]:c.max?[60,40,120]:60)}catch(e){}
   if(motion){
-    if(c.oodai){fireworks(true);countUp(document.getElementById("oonum"),Math.floor(c.max.prev),c.oodai)}
+    if(c.oodai){fireworks(true);countUp(document.getElementById("oonum"),Math.floor(dw(c.max.prev)),dw(c.oodai))}
     else burst(c.max?190:90,!!c.max);
   }
   setTimeout(()=>{const b=el.querySelector("[data-a=celeclose]");b&&b.focus()},60);
@@ -1079,6 +1103,8 @@ document.addEventListener("click",ev=>{
   if(a!=="delex")S.armed=null;
   switch(a){
     case "tab":commitSel();S.tab=v;S.note="";S.monPick=false;if(UI2)$main.scrollTop=0;break;
+    case "lang":if(window.I18N&&I18N.lang!==v)I18N.set(v);return;
+    case "unit":if(window.I18N&&UNIT!==v)I18N.setUnit(v);return;
     case "rv":commitSel();S.rv=v;S.note="";S.monPick=false;$main.scrollTop=0;break;
     case "menu":S.menu=v;S.note="";break;
     case "gomenu":commitSel();S.tab="menu";S.menu=v;break;
@@ -1093,7 +1119,7 @@ document.addEventListener("click",ev=>{
     case "metric":S.gMetric=v;break;
     case "sel":{if(S.sel&&S.sel.i===i&&S.sel.j===j)break;commitSel();S.sel={i,j};render();return scrollToEditor()}
     case "done":commitSel();break;
-    case "wstep":{const s=curSet();if(!s)return;s.w=Math.max(0,r2((s.w||0)+Number(v)));saveDay(S.date);break}
+    case "wstep":{const s=curSet();if(!s)return;s.w=UNIT==="lb"?Math.max(0,fromW(dw(s.w||0)+Number(v))):Math.max(0,r2((s.w||0)+Number(v)));saveDay(S.date);break}
     case "rstep":{const s=curSet();if(!s)return;s.r=Math.max(0,(s.r||0)+Number(v))||null;saveDay(S.date);break}
     case "rset":{const s=curSet();if(!s)return;s.r=Number(v);saveDay(S.date);break}
     case "tstep":{const s=curSet();if(!s)return;s.t=Math.max(0,(s.t||0)+Number(v))||null;saveDay(S.date);break}
@@ -1103,19 +1129,19 @@ document.addEventListener("click",ev=>{
     case "addpart":S.addPart=S.addPart===v?null:v;break;
     case "addpick":return addToDay(v);
     case "addex":return addToDay(document.getElementById("add-ex").value);
-    case "addnew":{const n=document.getElementById("add-new").value.trim(),p=document.getElementById("add-part").value,bw=document.getElementById("add-bw").checked;if(!n)return;
+    case "addnew":{const n=canon(document.getElementById("add-new").value.trim()),p=document.getElementById("add-part").value,bw=document.getElementById("add-bw").checked;if(!n)return;
       if(!exOf(n)){S.ex.push({name:n,part:p||guess(n),...(bw||BW_RE.test(n)?{bw:true}:{})});saveMeta()}return addToDay(n)}
     case "addset":{commitSel();const e=list[i],l=e.sets[e.sets.length-1];e.sets.push(isCardio(e.name)?{t:l?l.t:30,d:null,...(l&&l.i?{i:l.i}:{})}:{w:l?l.w:(isBW(e.name)?0:null),r:null});saveDay(S.date);S.sel={i,j:e.sets.length-1};render();return scrollToEditor()}
     case "delset":if(S.sel&&S.sel.i===i)S.sel=null;list[i].sets.splice(j,1);saveDay(S.date);break;
     case "copyprev":{const pv=prevOf(list[i].name,S.date);if(pv)list[i].sets=pv.e.sets.map(s=>{const o={...s};delete o.a;return o});S.sel=null;saveDay(S.date);break}
     case "delex":if(S.armed==="ex"+i){list.splice(i,1);S.armed=null;S.sel=null;saveDay(S.date)}else S.armed="ex"+i;break;
     case "bwopen":S.bwEdit=b.classList.contains("tile")?!S.bwEdit:true;render();if(S.bwEdit)requestAnimationFrame(()=>{const c=document.getElementById("bwcard");if(c)c.scrollIntoView({block:"center",behavior:"smooth"});const i=document.getElementById("bw-in");if(i)i.focus({preventScroll:true})});return;
-    case "bwstep":{const inp=document.getElementById("bw-in");const cur=Number(inp.value)||bwAt(S.date)||60;inp.value=r2(Math.max(20,cur+Number(v)));return}
+    case "bwstep":{const inp=document.getElementById("bw-in");const cur=Number(inp.value)||dw(bwAt(S.date)||60);inp.value=r2(Math.max(UNIT==="lb"?44:20,cur+Number(v)));return}
     case "bwsave":{const x=Number(String(document.getElementById("bw-in").value).replace(",","."));const d=v||S.date;
-      if(x>=20&&x<=300){S.bw[d]=r2(x);saveMeta();S.bwEdit=false;toast(`${md(d)}の体重 ${fmt(r2(x))}kg を記録しました`)}else{toast("体重は20〜300kgの数字で入れてください");return}break}
+      const xk=UNIT==="lb"?x/KG2LB:x;if(xk>=20&&xk<=300){S.bw[d]=r2(xk);saveMeta();S.bwEdit=false;toast(`${md(d)}の体重 ${fmt(r2(x))}kg を記録しました`)}else{toast("体重は20〜300kgの数字で入れてください");return}break}
     case "bwdel":delete S.bw[v];saveMeta();break;
     case "goal":S.settings.goal=Math.min(7,Math.max(1,(S.settings.goal||3)+Number(v)));saveMeta();break;
-    case "step":S.settings.step=Number(v);saveMeta();break;
+    case "step":if(UNIT==="lb"){try{localStorage.setItem("kt.stepLb",String(Number(v)))}catch(e){}}else{S.settings.step=Number(v);saveMeta()}break;
     case "sound":S.settings.sound=!soundOn();saveMeta();if(soundOn()){unlockAudio();setTimeout(()=>playSound("max"),60)}break;
     case "soundtest":unlockAudio();setTimeout(()=>playSound(v),60);return;
     case "newex":{const n=document.getElementById("new-ex").value.trim(),p=document.getElementById("new-part").value,bw=document.getElementById("new-bw").checked;
@@ -1144,8 +1170,8 @@ document.addEventListener("change",ev=>{
   if(f==="ew"||f==="er"){
     const s=curSet();if(!s)return;
     const raw=t.value.trim().replace(",","."),n=raw===""||raw==="-"?null:Number(raw);
-    if(n!=null&&(isNaN(n)||n<0)){t.value=(f==="ew"?s.w:s.r)??"";return}
-    if(f==="ew")s.w=n==null?null:r2(n);else s.r=n==null||n===0?null:Math.round(n);
+    if(n!=null&&(isNaN(n)||n<0)){t.value=(f==="ew"?inW(s.w):s.r)??"";return}
+    if(f==="ew")s.w=n==null?null:fromW(n);else s.r=n==null||n===0?null:Math.round(n);
     saveDay(S.date);return render();
   }
   if(f==="et"||f==="edist"){

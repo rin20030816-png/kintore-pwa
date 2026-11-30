@@ -168,7 +168,7 @@
     const strip = people.map(p => `<div class="fr-strip"><span class="nm">${esc(p.name)}</span>${Array.from({ length: 14 }, (_, i) => { const d = addD(t, i - 13); return `<i style="${has[d] && has[d].has(p.id) ? "background:" + p.c : ""}"></i>` }).join("")}</div>`).join("");
     const hd = `<div class="fr-strip hd"><span></span>${Array.from({ length: 14 }, (_, i) => `<span>${parseD(addD(t, i - 13)).getDate()}</span>`).join("")}</div>`;
     const y = Number(t.slice(0, 4)), m = Number(t.slice(5, 7)), first = new Date(y, m - 1, 1), n = new Date(y, m, 0).getDate(), lead = (first.getDay() + 6) % 7;
-    let cells = "月火水木金土日".split("").map(w => `<div class="w">${w}</div>`).join("") + `<div class="e"></div>`.repeat(lead);
+    let cells = ((window.I18N && I18N.wd) || "月火水木金土日".split("")).map(w => `<div class="w">${w}</div>`).join("") + `<div class="e"></div>`.repeat(lead);
     for (let d = 1; d <= n; d++) {
       const key = t.slice(0, 7) + "-" + pad2(d), fut = key > t, ids = fut ? [] : people.filter(p => has[key] && has[key].has(p.id));
       cells += `<button data-fr="day" data-v="${key}" class="${key === FR.sel ? "sel " : ""}${key === t ? "today" : ""}" ${fut ? "disabled style=\"opacity:.35\"" : ""}><span>${d}</span><span class="dots">${ids.map(p => `<i style="background:${p.c}"></i>`).join("")}</span></button>`;
@@ -176,12 +176,12 @@
     const sel = FR.sel || t, who = people.filter(p => has[sel] && has[sel].has(p.id)).map(p => p.name);
     return `<div class="card"><h2>行った日</h2>${hd}${strip}</div>
       <div class="card"><h2>${m}月のカレンダー</h2><div class="fr-leg">${people.map(p => `<span><i style="background:${p.c}"></i>${esc(p.name)}</span>`).join("")}</div><div class="fr-cal">${cells}</div>
-      <div class="fr-who"><b>${Number(sel.slice(5, 7))}/${Number(sel.slice(8))}</b>　${who.length ? "行った人： " + who.map(esc).join("、") : "この日は、だれも行ってないよ"}</div></div>`;
+      <div class="fr-who"><b>${Number(sel.slice(5, 7))}/${Number(sel.slice(8))}</b>　${who.length ? "行った人： " + who.map(esc).join(SEP) : "この日は、だれも行ってないよ"}</div></div>`;
   }
 
   function manageHTML() {
     const p = FR.profile, since = s => { const d = new Date(s); return (d.getMonth() + 1) + "/" + d.getDate() + " から" };
-    const friends = FR.friends.length ? FR.friends.map(f => `<div class="fr-fr"><span class="nm">${esc(f.display_name || "（名前なし）")}<small>${since(f.since)}${f.they_share ? "" : "　・　相手は「見せる」がOFF"}</small></span><button class="btn sm" data-fr="unfriend" data-v="${f.friend_id}" data-n="${esc(f.display_name)}">やめる</button><button class="btn sm" data-fr="block" data-v="${f.friend_id}" data-n="${esc(f.display_name)}">ブロック</button></div>`).join("") : `<p class="fr-note" style="margin:0">まだ友達がいません。</p>`;
+    const friends = FR.friends.length ? FR.friends.map(f => `<div class="fr-fr"><span class="nm">${esc(f.display_name || "（名前なし）")}<small>${since(f.since)}${f.they_share ? "" : "　・　相手は「見せる」がOFF"}</small></span><button class="btn sm" data-fr="unfriend" data-v="${f.friend_id}" data-n="${esc(f.display_name)}">友達をやめる</button><button class="btn sm" data-fr="block" data-v="${f.friend_id}" data-n="${esc(f.display_name)}">ブロック</button></div>`).join("") : `<p class="fr-note" style="margin:0">まだ友達がいません。</p>`;
     const blocks = FR.blocks.length ? `<h2 style="margin-top:14px">ブロック中</h2>${FR.blocks.map(b => `<div class="fr-fr"><span class="nm">${esc(b.display_name || "（名前なし）")}</span><button class="btn sm" data-fr="unblock" data-v="${b.user_id}">解除</button></div>`).join("")}` : "";
     const fmtT = s => { const d = new Date(s); return (d.getMonth() + 1) + "/" + d.getDate() + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()) };
     const linkRow = i => { const url = location.origin + "/f/" + i.token; return `<div class="fr-link"><code>${esc(url)}</code><button class="btn sm" data-fr="copy" data-v="${esc(url)}">コピー</button>${navigator.share ? `<button class="btn sm" data-fr="share" data-v="${esc(url)}">送る</button>` : ""}</div>` };
@@ -208,7 +208,7 @@
         ${freshBox}${restBox}
         <p class="fr-note">友達は最大30人です（いま ${FR.friends.length}人）。名前やメールアドレスで、友達を探すことはできません。</p>`, !!fresh)
       + sec("fr", "友達", FR.friends.length ? FR.friends.length + "人" : "まだいません", `${friends}${blocks}
-        <p class="fr-note">「やめる」でおたがいに見えなくなります。「ブロック」すると、友達から消えて、招待も使えなくなります。</p>`)
+        <p class="fr-note">「友達をやめる」でおたがいに見えなくなります。「ブロック」すると、友達から消えて、招待も使えなくなります。</p>`)
       + sec("set", "あなたの設定", "表示名・友達に見せる：" + (p && p.share ? "ON" : "OFF"), `
         <div class="fr-name"><input id="fr-name" maxlength="12" value="${esc(p ? p.display_name : "")}" placeholder="表示名（12文字まで）" aria-label="表示名"><button class="btn" data-fr="savename">保存</button></div>
         <p class="fr-note">友達に表示される名前です。メールアドレスは、友達には見えません。</p>

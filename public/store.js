@@ -280,7 +280,8 @@ async function doSignOut(){
   A.user=null;A.ready=false;A.starting=false;A.quota=null;wipeLocal();setStatus();render();toast("ログアウトしました");
 }
 async function doDeleteAccount(){
-  if(val("del-confirm").trim()!=="削除"){A.delMsg="確認のため、入力欄に「削除」と入れてください。";return render()}
+  const dc=val("del-confirm").trim();
+  if(dc!=="削除"&&dc.toUpperCase()!=="DELETE"){A.delMsg="確認のため、入力欄に「削除」と入れてください。";return render()}
   A.delMsg="";
   if(A.user){
     if(!navigator.onLine){A.delMsg="オフラインのため削除できません。つながってからやり直してください。";return render()}

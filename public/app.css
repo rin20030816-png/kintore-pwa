@@ -77,6 +77,10 @@ input[type=checkbox]{accent-color:var(--accent)}
 .fr-acc summary::after{content:"";flex:none;width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin:-3px 4px 0 2px;transition:transform .15s}
 .fr-acc[open] summary::after{transform:rotate(-135deg);margin-top:3px}
 .fr-acc .fr-accb{padding:0 16px 16px}
+.langrow{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:13px;font-weight:700;color:var(--muted)}
+.langrow span{flex:1}
+.langrow button{border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:var(--r);padding:8px 14px;font-weight:900;font-size:13px}
+.langrow button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .guide ol{margin:0 0 8px;padding-left:22px;line-height:1.9;font-size:14px}
 .newex{margin-top:12px}
 .newex summary{cursor:pointer;color:var(--muted);font-size:13px;font-weight:700;padding:6px 0;list-style:revert}
@@ -345,3 +349,7 @@ th.r{text-align:right}
 .kcalbox b{font-size:22px;font-weight:900}
 .kcalbox small{font-size:11px;color:var(--muted);font-weight:700;line-height:1.5}
 .kcalbox.need{background:var(--bg);border-left-color:var(--line)}
+
+html[lang="en"] #new-ex,html[lang="en"] #add-new{min-width:150px}
+.unit-lb .tiles .tile b{font-size:19px}
+.unit-lb .tiles .tile.t1 b{font-size:17px}

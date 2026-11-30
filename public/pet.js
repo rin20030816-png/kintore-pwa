@@ -87,7 +87,7 @@
   const U = STAGES.length - 1;
   const stageOf = p => { let i = 0; STAGES.forEach((s, k) => { if (p >= s.pt) i = k }); return i };
   const uOf = p => { const i = stageOf(p); return i >= U ? U : i + (p - STAGES[i].pt) / (STAGES[i + 1].pt - STAGES[i].pt) };
-  const nf = n => Math.round(n).toLocaleString("ja-JP");
+  const nf = n => Math.round(n).toLocaleString((window.I18N && I18N.locale) || "ja-JP");
   const reduce = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /* ---------- キャラの絵（アプリの暗い面に、切り抜きの画像を置く。オーラは動く。宇宙の背景は使わない） ---------- */
