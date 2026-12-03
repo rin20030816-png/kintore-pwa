@@ -29,7 +29,7 @@
   window.vFriends = vFriends;
 
   /* ---------- ポイントの計算は points.js（キャラ育成と共通） ---------- */
-  const computePoints = () => window.computePoints();
+  const computePoints = opt => window.computePoints(opt);
 
   /* ---------- ポイントを送る（「見せる」がONのときだけ） ---------- */
   let syncTimer = null;
@@ -37,7 +37,7 @@
   function writeSynced(m) { try { localStorage.setItem(K_SYNC, JSON.stringify({ u: A.user.id, m })) } catch (e) {} }
   async function syncPoints(force) {
     if (!A.user || !FR.profile || !FR.profile.share) return;
-    const all = computePoints(), from = addD(today(), -61), cur = {};
+    const all = computePoints({ sync: true }), from = addD(today(), -61), cur = {};
     Object.keys(all).forEach(d => { if (d >= from) cur[d] = all[d] });
     const last = force ? {} : readSynced();
     const up = Object.keys(cur).filter(d => last[d] !== cur[d]).map(d => ({ user_id: A.user.id, day: d, points: cur[d], trained: true }));
