@@ -133,7 +133,7 @@ const DICT = {
   "体重 {0}kg の{1}% ＋ 加重 = {2}kg": "{1}% of body {0}kg + added = {2}kg",
   "体重 {0}kg − 補助 {1}kg = {2}kg": "Body {0}kg − assist {1}kg = {2}kg",
   "自重−{0}": "Bodyweight −{0}",
-  "腕立て伏せは形によって体重の49〜70%で計算します。アシストの種目は、体重から補助の重さを引きます。腹筋系や斜め懸垂などは、RMを出しません。": "Push-ups use 49–70% of body weight depending on the variation. Assisted exercises subtract the assist weight from body weight. Ab exercises, inverted rows and similar show no 1RM.",
+  "腕立て伏せは形によって体重の49〜70%で計算します。アシストの種目は、体重から補助の重さを引きます。ハンギングレッグレイズは脚の重さ（体重の40%）＋加重で計算します。ほかの腹筋系や斜め懸垂などは、RMを出しません。": "Push-ups use 49–70% of body weight depending on the variation. Assisted exercises subtract the assist weight from body weight. Hanging leg raises use leg weight (40% of body weight) + added weight. Other ab exercises, inverted rows and similar show no 1RM.",
   "回数だけ記録します（RMは出しません）": "Reps only (no 1RM)",
   "お知らせ": "News",
   "行くだけで、えらい。": "Showing up counts.",

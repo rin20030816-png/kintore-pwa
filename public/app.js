@@ -140,7 +140,7 @@ const BW_NEW=BW_FIX_ALL||PREVIEW;
    腕立ては形で割合を変える（Ebben らの床反力計の値）、信頼できる値がない種目はRMを出さない。全員に出すときは BW2_ALL を true */
 const BW2_ALL=false;
 const BW2=BW2_ALL||PREVIEW;
-const PUSH_NOTE=BW2?"<br><span>腕立て伏せは形によって体重の49〜70%で計算します。アシストの種目は、体重から補助の重さを引きます。腹筋系や斜め懸垂などは、RMを出しません。</span>"
+const PUSH_NOTE=BW2?"<br><span>腕立て伏せは形によって体重の49〜70%で計算します。アシストの種目は、体重から補助の重さを引きます。ハンギングレッグレイズは脚の重さ（体重の40%）＋加重で計算します。ほかの腹筋系や斜め懸垂などは、RMを出しません。</span>"
   :BW_NEW?"<br><span>腕立て伏せは体重の65%で計算し、腹筋系はRMを出しません。</span>":"";
 const PUSH_RATE=0.65,PUSH_RE=/腕立|プッシュアップ|push.?ups?/i,PUSH_HIGH_RE=/倒立|逆立ち|ハンドスタンド|パイク|handstand|pike/i;
 const KNEE_RE=/膝つき|膝付き|膝つい|ひざつき|ひざ付き|膝をつ|ニープッシュ|knee/i;
@@ -157,11 +157,14 @@ const bwKind=name=>{
   if(!isBW(name))return"";
   if(!BW_NEW)return"full";
   if(BW2&&HAND_RE.test(name))return"full";
+  if(BW2&&HLEG_RE.test(name))return"push";   // 体の一部（ここでは両脚）の重さで計算する
   if(REPS_RE.test(name)||(BW2&&NO_RM_RE.test(name)))return"reps";
   if(BW2&&ASSIST_RE.test(name)&&ASSIST_EX_RE.test(name))return"assist";
   return PUSH_RE.test(name)&&!PUSH_HIGH_RE.test(name)?"push":"full";
 };
-const pushRate=name=>!BW2?PUSH_RATE:KNEE_RE.test(name)?0.49:INCL_RE.test(name)?0.55:DECL_RE.test(name)?0.7:PUSH_RATE;
+// ハンギングレッグレイズ：両脚の重さは体重の約40%（de Leva の体の部分の重さ。太もも・すね・足の合計×2）
+const HLEG_RE=/ハンギング.*レッグレイズ|hanging.*leg.?raise/i;
+const pushRate=name=>!BW2?PUSH_RATE:HLEG_RE.test(name)?0.4:KNEE_RE.test(name)?0.49:INCL_RE.test(name)?0.55:DECL_RE.test(name)?0.7:PUSH_RATE;
 // 自重の種目の、実際にかかる重さ
 const bwLoad=(name,body,w)=>{const k=bwKind(name);return k==="reps"?(w||0):k==="assist"?(body?Math.max(0,body-(w||0)):0):(body||0)*(k==="push"?pushRate(name):1)+(w||0)};
 /* ---- 消費カロリーの目安（ウォーキング・ランニング系のみ。水泳・バイクなどは対象外） ----
