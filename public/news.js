@@ -1,0 +1,62 @@
+"use strict";
+/* お知らせ（開いたときに、端末ごとに1回だけ出す）。いまの内容：行った日ボーナス（+100pt）。
+   ・記録がある人にだけ出す。ログイン中は、記録の読みこみが終わってから。ほかの画面（お祝い・進化など）が出ているときは待つ。
+   ・見たかどうかは、この端末だけに覚える（localStorage "kt.news"）。?news=1 で、もう一度出せる。
+   ・次のお知らせに差しかえるときは、ID と中身と UNTIL を変える。やめるときは、index.html の <script src="/news.js"> を消す。 */
+(function () {
+  const ID = "att100", UNTIL = "2027-01-31", KEY = "kt.news";
+  const NEWS_ALL = false; // false: 自分だけ（app.js の PREVIEW）。全員に出すときは true
+  const force = /[?&]news=1(?:&|$)/.test(location.search);
+  if (force) { try { const u = new URL(location.href); u.searchParams.delete("news"); history.replaceState(null, "", u.pathname + u.search + u.hash) } catch (x) {} }
+  if (!force && !NEWS_ALL && !(typeof PREVIEW !== "undefined" && PREVIEW)) return;
+  try { if (!force && (localStorage.getItem(KEY) === ID || today() > UNTIL)) return } catch (x) { return }
+
+  const CSS = `
+  #news{position:fixed;inset:0;z-index:90;overflow:auto;background:#ff4b1f;color:#0e0e10;display:flex;text-align:center;
+    padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px)}
+  #news .in{margin:auto;width:100%;max-width:420px;display:flex;flex-direction:column;align-items:center}
+  #news h2{font-size:min(8vw,34px);font-weight:900;font-style:italic;margin:0;color:#0e0e10}
+  #news .num{font-family:"Segoe UI Black",system-ui,sans-serif;font-weight:900;font-style:italic;color:#fff;font-size:min(35vw,150px);line-height:1.15;text-shadow:5px 5px 0 #0e0e10;margin:2px 0 8px;white-space:nowrap}
+  #news .band{background:#0e0e10;color:#fff;font-weight:900;font-size:min(5.2vw,22px);padding:10px 18px;transform:skewX(-8deg)}
+  #news .row{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:18px;font-size:min(4.2vw,17px);font-weight:900;line-height:1.7;text-align:left}
+  #news .row img{width:96px;height:112px;object-fit:contain}
+  #news .row span{display:block}
+  #news button{margin-top:20px;width:100%;border:0;border-radius:14px;background:#0e0e10;color:#fff;font:900 19px/1 var(--f-body,sans-serif);padding:18px}
+  #news p{font-size:13px;font-weight:700;margin:10px 0 0;color:#0e0e10}`;
+
+  const hasRecord = () => Object.keys(S.days).some(d => S.days[d].some(e => e.sets.length));
+  const busy = () => {
+    if (typeof A !== "undefined" && A && A.user && !A.ready) return true;        // 記録の読みこみ中
+    if (/[?&](code|invite)=/.test(location.search)) return true;                 // ログインの戻り・招待の途中
+    const c = document.getElementById("cele"); if (c && c.classList.contains("show")) return true;
+    const sh = document.getElementById("sheet"); if (sh && getComputedStyle(sh).display !== "none") return true;
+    return !!(document.getElementById("dlg") || document.getElementById("pet-ov") || document.getElementById("pet-ob") || S.sel);
+  };
+
+  function show() {
+    const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
+    const el = document.createElement("div");
+    el.id = "news"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "お知らせ");
+    el.innerHTML = `<div class="in">
+      <h2>行くだけで、えらい。</h2>
+      <div class="num">+100</div>
+      <div class="band">ジムに行った日は100ポイント</div>
+      <div class="row"><img src="/chars/goro_1.webp?v=3d1" alt=""><div><span>回数を入れて</span><span>3セット記録すればOK</span><span>相棒もどんどん育つ</span></div></div>
+      <button type="button">よっしゃ</button>
+      <p>アプリを開くだけでは入りません</p></div>`;
+    document.body.appendChild(el);
+    const b = el.querySelector("button");
+    b.addEventListener("click", () => { el.remove(); st.remove() });
+    b.focus({ preventScroll: true });
+    try { localStorage.setItem(KEY, ID) } catch (x) {}
+  }
+
+  let tries = 0;
+  const iv = setInterval(() => {
+    if (++tries > 40) return clearInterval(iv);
+    try {
+      if (busy() || (!force && !hasRecord())) return;
+      clearInterval(iv); show();
+    } catch (x) { clearInterval(iv) }
+  }, 600);
+})();

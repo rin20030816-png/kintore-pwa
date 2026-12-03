@@ -116,6 +116,31 @@ const exOf=name=>S.ex.find(x=>x.name===name);
 const partOf=name=>(exOf(name)||{}).part||"その他";
 const isBW=name=>!!(exOf(name)||{}).bw;
 const isCardio=name=>partOf(name)==="有酸素";
+/* 自重の種目の分け方："push"=腕立て（体重の一部）／"reps"=腹筋系・プランク（回数だけ。RMなし）／"full"=懸垂・ディップスなど（体重ぜんぶ）
+   倒立・パイクの腕立ては、体重の多くを支えるので "full" のまま */
+/* 自分だけのお試しのスイッチ（お知らせ画面・自重のRMの直し）
+   ・自分のアカウントでログインすると自動で入る（メールアドレスは書かず、ハッシュだけ）。?preview=1 で入り、?preview=off で切れる。
+   ・全員に出すとき：BW_FIX_ALL（ここ）と NEWS_ALL（news.js）を true にする。 */
+const BW_FIX_ALL=false;
+const PREVIEW=(()=>{try{
+  const m=/[?&]preview=(1|off)(?:&|$)/.exec(location.search);
+  if(m){localStorage.setItem("kt.preview",m[1]==="1"?"1":"0");const u=new URL(location.href);u.searchParams.delete("preview");history.replaceState(null,"",u.pathname+u.search+u.hash)}
+  return localStorage.getItem("kt.preview")==="1";
+}catch(e){return false}})();
+(()=>{try{
+  if(PREVIEW||localStorage.getItem("kt.preview")!==null||!(window.crypto&&crypto.subtle))return;
+  let tries=0;const iv=setInterval(async()=>{
+    if(++tries>150)return clearInterval(iv);
+    const em=typeof A!=="undefined"&&A&&A.user&&A.user.email;if(!em)return;clearInterval(iv);
+    try{const h=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(em).trim().toLowerCase())))).map(b=>b.toString(16).padStart(2,"0")).join("");
+      if(h==="bde4922b46499f3541ca7a4172478e30cecbf6ee51b403d49eb4a4f0082ad24c"){localStorage.setItem("kt.preview","1");location.reload()}}catch(e){}
+  },2000);
+}catch(e){}})();
+const BW_NEW=BW_FIX_ALL||PREVIEW;
+const PUSH_NOTE=BW_NEW?"<br><span>腕立て伏せは体重の65%で計算し、腹筋系はRMを出しません。</span>":"";
+const PUSH_RATE=0.65,PUSH_RE=/腕立|プッシュアップ|push.?ups?/i,PUSH_HIGH_RE=/倒立|逆立ち|ハンドスタンド|パイク|handstand|pike/i;
+const REPS_RE=/プランク|クランチ|シットアップ|腹筋|レッグレイズ|バックエクステンション|ロシアンツイスト|アブローラー|plank|crunch|sit.?ups?|leg raise|back extension|russian twist|ab.?(wheel|roll)/i;
+const bwKind=name=>!isBW(name)?"":!BW_NEW?"full":REPS_RE.test(name)?"reps":PUSH_RE.test(name)&&!PUSH_HIGH_RE.test(name)?"push":"full";
 /* ---- 消費カロリーの目安（ウォーキング・ランニング系のみ。水泳・バイクなどは対象外） ----
    速度 = 距離 ÷ 時間。式は、運動生理学でよく使われる ACSM の歩行・走行の式
    （酸素摂取量 ml/kg/分 = 水平分 + 傾斜分 + 安静 3.5）。歩行 6km/h 以下、走行 8km/h 以上で、その間は混ぜる。
@@ -144,10 +169,11 @@ function bwAt(date){const ks=Object.keys(S.bw).sort();if(!ks.length)return null;
 // 1セットの中身。L=実際にかかった重さ（自重なら体重+加重）。mx=記録更新に使う重さ（補助・回数なしは対象外）
 function info(name,date,s){
   if(isCardio(name))return{L:0,body:null,bw:false,rm:null,rmPR:null,vol:0,mx:null,cardio:true};
-  const bw=isBW(name),body=bw?bwAt(date):null;
-  const L=bw?((body||0)+(s.w||0)):(s.w||0);
+  const bw=isBW(name),kind=bwKind(name),body=bw?bwAt(date):null;
+  // 腕立ては体重の65%（実際に支える重さは約64〜75%）。腹筋系は体の一部しか動かないので、体重を足さず、RMも出さない
+  const L=kind==="reps"?(s.w||0):bw?((body||0)*(kind==="push"?PUSH_RATE:1)+(s.w||0)):(s.w||0);
   const ok=s.r>0&&L>0;
-  const rm=ok?rmOf(L,s.r):null;
+  const rm=ok&&kind!=="reps"?rmOf(L,s.r):null;
   return{L,body,bw,rm,rmPR:s.a?null:rm,vol:ok?L*s.r:0,mx:(s.r>0&&!s.a&&s.w>0)?s.w:null};
 }
 function exStats(e,date){let rm=0,vol=0,maxw=0,time=0,dist=0;e.sets.forEach(s=>{const f=info(e.name,date,s);if(f.rm>rm)rm=f.rm;vol+=f.vol;if(f.rm&&f.L>maxw)maxw=f.L;time+=s.t||0;dist+=s.d||0});return{rm,vol,maxw,sets:e.sets.length,time,dist:r2(dist)}}
@@ -234,7 +260,7 @@ function editor(e,i,j){
   const s=e.sets[j],bw=isBW(e.name),body=bw?bwAt(S.date):null;
   return `<div class="ed" id="ed">
     <div class="ed-line"><label for="ed-w">${bw?"加重":"重量"}</label><input id="ed-w" data-f="ew" inputmode="decimal" value="${inW(s.w)}" placeholder="0"><span class="unit">kg</span>
-      <span class="ed-note${bw&&!body?" warn":""}">${bw?(body?`体重 ${wf(body)}kg ＋ 加重 = ${wf(body+(s.w||0))}kg`:"体重が未入力です"):""}</span>${bw&&!body?`<button class="btn sm" data-a="bwopen" style="border-color:var(--accent);color:var(--accent)">体重を入れる</button>`:""}</div>
+      <span class="ed-note${bw&&!body&&bwKind(e.name)!=="reps"?" warn":""}">${!bw?"":bwKind(e.name)==="reps"?"回数だけ記録します（RMは出しません）":!body?"体重が未入力です":bwKind(e.name)==="push"?`体重 ${wf(body)}kg の65% ＋ 加重 = ${wf(r2(body*PUSH_RATE+(s.w||0)))}kg`:`体重 ${wf(body)}kg ＋ 加重 = ${wf(body+(s.w||0))}kg`}</span>${bw&&!body&&bwKind(e.name)!=="reps"?`<button class="btn sm" data-a="bwopen" style="border-color:var(--accent);color:var(--accent)">体重を入れる</button>`:""}</div>
     <div class="steps">${W_STEPS.map(v=>`<button class="m" data-a="wstep" data-v="-${v}" aria-label="${v}キロ減らす">−${v}</button>`).join("")}${W_STEPS.map(v=>`<button class="p" data-a="wstep" data-v="${v}" aria-label="${v}キロ増やす">＋${v}</button>`).join("")}</div>
     <div class="ed-line"><label for="ed-r">回数</label><button class="btn" data-a="rstep" data-v="-1" aria-label="1回減らす">−1</button><input id="ed-r" data-f="er" inputmode="numeric" value="${s.r??""}" placeholder="-"><button class="btn" data-a="rstep" data-v="1" aria-label="1回増やす">＋1</button><span class="unit">回</span></div>
     <div class="reps">${R_CHIPS.map(v=>`<button data-a="rset" data-v="${v}" class="${s.r===v?"on":""}">${v}</button>`).join("")}</div>
@@ -282,7 +308,7 @@ function exCard(e,i){
       <button class="x" data-a="delset" data-i="${i}" data-j="${j}" aria-label="${j+1}セット目を消す">×</button></div>${on?editor(e,i,j):""}`}).join("");
   const pvTxt=pv?`前回 ${md(pv.date)}　${pv.e.sets.map(s=>setText(e.name,s)).join(SEP)}`:"前回の記録なし";
   return `<section class="ex" style="--pc:var(${PVAR[p]})">
-    <header><span class="chip">${esc(p)}</span>${bw?`<span class="chip bw">自重</span>`:""}<h3>${esc(e.name)}</h3><span class="rm">RM <b>${st.rm?wf(st.rm):"-"}</b> kg</span></header>
+    <header><span class="chip">${esc(p)}</span>${bw?`<span class="chip bw">自重</span>`:""}<h3>${esc(e.name)}</h3>${bwKind(e.name)==="reps"?"":`<span class="rm">RM <b>${st.rm?wf(st.rm):"-"}</b> kg</span>`}</header>
     <div class="prev"><span>${esc(pvTxt)}</span>${pv?`<button class="btn sm" data-a="copyprev" data-i="${i}">前回をコピー</button>`:""}</div>
     <div class="sets">${rows}</div>
     <div class="row" style="margin-top:8px"><button class="btn sm grad" data-a="addset" data-i="${i}">＋ セット</button>
@@ -340,7 +366,7 @@ function vLog(){
     <div class="tile t3"><b>${list.length}</b><span>種目</span></div>
     <button class="tile t4" data-a="bwopen" aria-label="体重を入力"><b>${body!=null?wf(body):"--"}</b><span>体重 kg ${body==null&&bodyAt!=null?"(未)":"✎"}</span></button></div>`}
   ${S.bwEdit?`<div class="card" id="bwcard" style="border-left:4px solid var(--p-abs)"><h2>${md(S.date)}の体重</h2>${bwEditor(S.date,false)}
-    <p class="muted" style="margin:8px 0 0">自重種目の重さは「体重＋加重」で計算します。入れていない日は直前に入れた体重を使います。</p></div>`
+    <p class="muted" style="margin:8px 0 0">自重種目の重さは「体重＋加重」で計算します。入れていない日は直前に入れた体重を使います。${PUSH_NOTE}</p></div>`
     :(!Object.keys(S.bw).length&&list.some(e=>isBW(e.name))?`<div class="banner" style="border-left-color:var(--p-abs)"><b>体重を入れると、自重種目の総負荷量とRMが計算されます</b><button class="btn sm" data-a="bwopen">体重を入れる</button></div>`:"")}
   ${guide}${list.length?list.map(exCard).join(""):`<p class="empty">この日の記録はまだありません。${UI2?"下の「種目を足す」で、部位をえらんでください。":"下から種目を足してください。"}</p>`}
   <div class="card"><h2>種目を足す</h2>
@@ -424,7 +450,7 @@ function vGraph(){
   <div class="card"><h2>${esc(S.gEx)}　${m[1]}（${m[2]}）</h2>${chart(pts,PVAR[partOf(S.gEx)])}
     <p class="muted" style="margin:6px 0 0">${pts.length}回分。自己ベスト ${fmt(best)} ${m[2]}${pts.length<3?"<span>。記録が増えるほど線が育ちます。</span>":""}</p></div>
   <div class="card"><table><thead><tr><th>日付</th><th class="r">RM</th><th class="r">負荷量</th><th class="r">セット</th><th class="r">最大kg</th></tr></thead><tbody>
-    ${ser.slice().reverse().slice(0,12).map(s=>`<tr><td>${md(s.d)}</td><td class="r">${wf(s.rm)}</td><td class="r">${wf(s.vol)}</td><td class="r">${s.sets}</td><td class="r">${wf(s.maxw)}</td></tr>`).join("")}
+    ${ser.slice().reverse().slice(0,12).map(s=>`<tr><td>${md(s.d)}</td><td class="r">${s.rm?wf(s.rm):"-"}</td><td class="r">${wf(s.vol)}</td><td class="r">${s.sets}</td><td class="r">${wf(s.maxw)}</td></tr>`).join("")}
   </tbody></table></div>`;
 }
 let HALL=[];
@@ -491,7 +517,7 @@ function vEx(){
     <label class="muted"><input type="checkbox" id="new-bw"> 自重</label>
     <button class="btn pri" data-a="newex">登録</button></div>
     ${groups||`<p class="empty">まだ種目がありません。</p>`}
-    <p class="muted" style="margin-top:8px">「自重」にした種目は、その日の体重＋加重で総負荷量とRMを計算します。×は一覧から消すだけで、過去の記録は残ります。</p></div>`;
+    <p class="muted" style="margin-top:8px">「自重」にした種目は、その日の体重＋加重で総負荷量とRMを計算します。×は一覧から消すだけで、過去の記録は残ります。${PUSH_NOTE}</p></div>`;
 }
 // 体重の入力欄（記録画面とメニューの両方で使う）
 function bwEditor(date,withDate){
@@ -505,7 +531,7 @@ function bwEditor(date,withDate){
 function vGoal(){
   const g=S.settings.goal||3,step=stepDisp(),bwList=Object.keys(S.bw).sort().reverse().slice(0,8),bd=S.bwDate||today();
   return `<div class="card" style="border-left:4px solid var(--p-abs)"><h2>体重を記録</h2>${bwEditor(bd,true)}
-    <p class="muted" style="margin:8px 0 0">自重の種目（懸垂・ディップスなど）は「その日の体重＋加重」で計算します。入れていない日は、直前に入れた体重を使います。${Object.keys(S.bw).length?"":"<b style=\"color:var(--accent)\">まだ1回も入っていません。</b>"}</p></div>
+    <p class="muted" style="margin:8px 0 0">自重の種目（懸垂・ディップスなど）は「その日の体重＋加重」で計算します。入れていない日は、直前に入れた体重を使います。${PUSH_NOTE}${Object.keys(S.bw).length?"":"<b style=\"color:var(--accent)\">まだ1回も入っていません。</b>"}</p></div>
   <div class="card"><h2>週の目標回数</h2><div class="stepper"><button class="btn" data-a="goal" data-v="-1" aria-label="1回減らす">−</button><b>${g}</b><span>回 / 週（月曜はじまり）</span><button class="btn" data-a="goal" data-v="1" aria-label="1回増やす">＋</button></div></div>
   <div class="card"><h2>大台の区切り</h2><div class="seg">${STEP_OPTS.map(v=>`<button data-a="step" data-v="${v}" aria-pressed="${step===v}">${v}kgごと</button>`).join("")}</div>
     <p class="muted" style="margin:8px 0 0">MAXがこの区切りを初めて越えると、特別な演出が出て殿堂に残ります。</p></div>
