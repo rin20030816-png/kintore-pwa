@@ -114,7 +114,6 @@ const S={days:{},ex:[],bw:{},settings:{goal:3,step:10},
 /* ================= 種目・体重 ================= */
 const exOf=name=>S.ex.find(x=>x.name===name);
 const partOf=name=>(exOf(name)||{}).part||"その他";
-const isBW=name=>!!(exOf(name)||{}).bw;
 const isCardio=name=>partOf(name)==="有酸素";
 /* 自重の種目の分け方："push"=腕立て（体重の一部）／"reps"=腹筋系・プランク（回数だけ。RMなし）／"full"=懸垂・ディップスなど（体重ぜんぶ）
    倒立・パイクの腕立ては、体重の多くを支えるので "full" のまま */
@@ -137,10 +136,34 @@ const PREVIEW=(()=>{try{
   },2000);
 }catch(e){}})();
 const BW_NEW=BW_FIX_ALL||PREVIEW;
-const PUSH_NOTE=BW_NEW?"<br><span>腕立て伏せは体重の65%で計算し、腹筋系はRMを出しません。</span>":"";
+/* 直し第2弾（2026-12-03、いまは自分だけ）：アシストは体重−補助、マシンのディップス・腹筋は体重を足さない、
+   腕立ては形で割合を変える（Ebben らの床反力計の値）、信頼できる値がない種目はRMを出さない。全員に出すときは BW2_ALL を true */
+const BW2_ALL=false;
+const BW2=BW2_ALL||PREVIEW;
+const PUSH_NOTE=BW2?"<br><span>腕立て伏せは形によって体重の49〜70%で計算します。アシストの種目は、体重から補助の重さを引きます。腹筋系や斜め懸垂などは、RMを出しません。</span>"
+  :BW_NEW?"<br><span>腕立て伏せは体重の65%で計算し、腹筋系はRMを出しません。</span>":"";
 const PUSH_RATE=0.65,PUSH_RE=/腕立|プッシュアップ|push.?ups?/i,PUSH_HIGH_RE=/倒立|逆立ち|ハンドスタンド|パイク|handstand|pike/i;
+const KNEE_RE=/膝つき|膝付き|膝つい|ひざつき|ひざ付き|膝をつ|ニープッシュ|knee/i;
+const INCL_RE=/インクライン|手を(台|ベンチ|椅子)|incline|hands?.?elevated/i;
+const DECL_RE=/デクライン|足上げ|脚上げ|足を(上げ|台|ベンチ|椅子)|decline|f(oo|ee)t.?elevated/i;
+const HAND_RE=/倒立|逆立ち|ハンドスタンド|handstand/i;
 const REPS_RE=/プランク|クランチ|シットアップ|腹筋|レッグレイズ|バックエクステンション|ロシアンツイスト|アブローラー|plank|crunch|sit.?ups?|leg raise|back extension|russian twist|ab.?(wheel|roll)/i;
-const bwKind=name=>!isBW(name)?"":!BW_NEW?"full":REPS_RE.test(name)?"reps":PUSH_RE.test(name)&&!PUSH_HIGH_RE.test(name)?"push":"full";
+const NO_RM_RE=/斜め懸垂|斜懸垂|インバーテッド|ベンチディップ|リバースプッシュアップ|パイク|壁.*(腕立|プッシュアップ)|ウォールプッシュ|スクワット|ランジ|ピストル|inverted|australian|bench.?dips?|reverse push.?ups?|pike|wall.?push|squat|lunge|pistol/i;
+const ASSIST_RE=/アシスト|assist/i,ASSIST_EX_RE=/懸垂|チンニング|チンアップ|プルアップ|ディップ|pull.?ups?|chin.?ups?|dips?\b/i;
+const MACHINE_RE=/(マシン|シーテッド|machine|seated).*(ディップ|クランチ|腹筋|dips?\b|crunch)|(ディップ|クランチ|腹筋|dips?\b|crunch).*(マシン|machine)/i;
+// 「自重」の印があっても、マシンのディップス・腹筋は、ふつうの重りの種目として扱う
+const isBW=name=>!!(exOf(name)||{}).bw&&!(BW2&&MACHINE_RE.test(name)&&!ASSIST_RE.test(name));
+const bwKind=name=>{
+  if(!isBW(name))return"";
+  if(!BW_NEW)return"full";
+  if(BW2&&HAND_RE.test(name))return"full";
+  if(REPS_RE.test(name)||(BW2&&NO_RM_RE.test(name)))return"reps";
+  if(BW2&&ASSIST_RE.test(name)&&ASSIST_EX_RE.test(name))return"assist";
+  return PUSH_RE.test(name)&&!PUSH_HIGH_RE.test(name)?"push":"full";
+};
+const pushRate=name=>!BW2?PUSH_RATE:KNEE_RE.test(name)?0.49:INCL_RE.test(name)?0.55:DECL_RE.test(name)?0.7:PUSH_RATE;
+// 自重の種目の、実際にかかる重さ
+const bwLoad=(name,body,w)=>{const k=bwKind(name);return k==="reps"?(w||0):k==="assist"?(body?Math.max(0,body-(w||0)):0):(body||0)*(k==="push"?pushRate(name):1)+(w||0)};
 /* ---- 消費カロリーの目安（ウォーキング・ランニング系のみ。水泳・バイクなどは対象外） ----
    速度 = 距離 ÷ 時間。式は、運動生理学でよく使われる ACSM の歩行・走行の式
    （酸素摂取量 ml/kg/分 = 水平分 + 傾斜分 + 安静 3.5）。歩行 6km/h 以下、走行 8km/h 以上で、その間は混ぜる。
@@ -170,11 +193,12 @@ function bwAt(date){const ks=Object.keys(S.bw).sort();if(!ks.length)return null;
 function info(name,date,s){
   if(isCardio(name))return{L:0,body:null,bw:false,rm:null,rmPR:null,vol:0,mx:null,cardio:true};
   const bw=isBW(name),kind=bwKind(name),body=bw?bwAt(date):null;
-  // 腕立ては体重の65%（実際に支える重さは約64〜75%）。腹筋系は体の一部しか動かないので、体重を足さず、RMも出さない
-  const L=kind==="reps"?(s.w||0):bw?((body||0)*(kind==="push"?PUSH_RATE:1)+(s.w||0)):(s.w||0);
+  // 腕立ては体重の一部。腹筋系は体の一部しか動かないので、体重を足さず、RMも出さない。アシストは体重−補助
+  const L=bw?bwLoad(name,body,s.w):(s.w||0);
   const ok=s.r>0&&L>0;
   const rm=ok&&kind!=="reps"?rmOf(L,s.r):null;
-  return{L,body,bw,rm,rmPR:s.a?null:rm,vol:ok?L*s.r:0,mx:(s.r>0&&!s.a&&s.w>0)?s.w:null};
+  // アシストの重さは「大きいほど楽」なので、MAX更新には数えない
+  return{L,body,bw,rm,rmPR:s.a?null:rm,vol:ok?L*s.r:0,mx:(s.r>0&&!s.a&&s.w>0&&kind!=="assist")?s.w:null};
 }
 function exStats(e,date){let rm=0,vol=0,maxw=0,time=0,dist=0;e.sets.forEach(s=>{const f=info(e.name,date,s);if(f.rm>rm)rm=f.rm;vol+=f.vol;if(f.rm&&f.L>maxw)maxw=f.L;time+=s.t||0;dist+=s.d||0});return{rm,vol,maxw,sets:e.sets.length,time,dist:r2(dist)}}
 function dayStats(list,date){let vol=0,sets=0;(list||[]).forEach(e=>e.sets.forEach(s=>{sets++;vol+=info(e.name,date,s).vol}));return{vol,sets}}
@@ -246,7 +270,7 @@ function render(){
   document.getElementById("nav").innerHTML=TABS.map(([k,l,c])=>`<button data-a="tab" data-v="${k}" aria-current="${S.tab===k}" style="--tc:var(${c})"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}</button>`).join("");
   $main.innerHTML=({log:vLog,cal:vCal,graph:vGraph,hall:vHall,rv:vRv,menu:vMenu,friends:window.vFriends||vLog})[S.tab]();
 }
-function wText(name,s){if(isBW(name))return s.w>0?`自重+${wf(s.w)}`:"自重";return s.w==null?"-":wf(s.w)}
+function wText(name,s){if(isBW(name))return s.w>0?`自重${bwKind(name)==="assist"?"−":"+"}${wf(s.w)}`:"自重";return s.w==null?"-":wf(s.w)}
 function labels(e,j,flags,st){
   const f=flags[j],s=e.sets[j];let h="";
   if(f.f.rm!=null){const top=st.rm>0&&Math.abs(f.f.rm-st.rm)<1e-9;h+=`<span class="one${top?" best1":""}">1RM ${wf(f.f.rm)}</span>`}
@@ -259,8 +283,8 @@ function labels(e,j,flags,st){
 function editor(e,i,j){
   const s=e.sets[j],bw=isBW(e.name),body=bw?bwAt(S.date):null;
   return `<div class="ed" id="ed">
-    <div class="ed-line"><label for="ed-w">${bw?"加重":"重量"}</label><input id="ed-w" data-f="ew" inputmode="decimal" value="${inW(s.w)}" placeholder="0"><span class="unit">kg</span>
-      <span class="ed-note${bw&&!body&&bwKind(e.name)!=="reps"?" warn":""}">${!bw?"":bwKind(e.name)==="reps"?"回数だけ記録します（RMは出しません）":!body?"体重が未入力です":bwKind(e.name)==="push"?`体重 ${wf(body)}kg の65% ＋ 加重 = ${wf(r2(body*PUSH_RATE+(s.w||0)))}kg`:`体重 ${wf(body)}kg ＋ 加重 = ${wf(body+(s.w||0))}kg`}</span>${bw&&!body&&bwKind(e.name)!=="reps"?`<button class="btn sm" data-a="bwopen" style="border-color:var(--accent);color:var(--accent)">体重を入れる</button>`:""}</div>
+    <div class="ed-line"><label for="ed-w">${bwKind(e.name)==="assist"?((window.I18N&&I18N.lang==="en")?"Assist":"補助"):bw?"加重":"重量"}</label><input id="ed-w" data-f="ew" inputmode="decimal" value="${inW(s.w)}" placeholder="0"><span class="unit">kg</span>
+      <span class="ed-note${bw&&!body&&bwKind(e.name)!=="reps"?" warn":""}">${!bw?"":bwKind(e.name)==="reps"?"回数だけ記録します（RMは出しません）":!body?"体重が未入力です":bwKind(e.name)==="push"?`体重 ${wf(body)}kg の${Math.round(pushRate(e.name)*100)}% ＋ 加重 = ${wf(r2(bwLoad(e.name,body,s.w)))}kg`:bwKind(e.name)==="assist"?`体重 ${wf(body)}kg − 補助 ${wf(s.w||0)}kg = ${wf(r2(bwLoad(e.name,body,s.w)))}kg`:`体重 ${wf(body)}kg ＋ 加重 = ${wf(body+(s.w||0))}kg`}</span>${bw&&!body&&bwKind(e.name)!=="reps"?`<button class="btn sm" data-a="bwopen" style="border-color:var(--accent);color:var(--accent)">体重を入れる</button>`:""}</div>
     <div class="steps">${W_STEPS.map(v=>`<button class="m" data-a="wstep" data-v="-${v}" aria-label="${v}キロ減らす">−${v}</button>`).join("")}${W_STEPS.map(v=>`<button class="p" data-a="wstep" data-v="${v}" aria-label="${v}キロ増やす">＋${v}</button>`).join("")}</div>
     <div class="ed-line"><label for="ed-r">回数</label><button class="btn" data-a="rstep" data-v="-1" aria-label="1回減らす">−1</button><input id="ed-r" data-f="er" inputmode="numeric" value="${s.r??""}" placeholder="-"><button class="btn" data-a="rstep" data-v="1" aria-label="1回増やす">＋1</button><span class="unit">回</span></div>
     <div class="reps">${R_CHIPS.map(v=>`<button data-a="rset" data-v="${v}" class="${s.r===v?"on":""}">${v}</button>`).join("")}</div>
