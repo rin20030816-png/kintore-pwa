@@ -4,7 +4,7 @@
    ・見たかどうかは、この端末だけに覚える（localStorage "kt.news"）。?news=1 で、もう一度出せる。
    ・次のお知らせに差しかえるときは、ID と中身と UNTIL を変える。やめるときは、index.html の <script src="/news.js"> を消す。 */
 (function () {
-  const ID = "att100", UNTIL = "2027-01-31", KEY = "kt.news";
+  const ID = "att100-2", UNTIL = "2027-01-31", KEY = "kt.news";
   const NEWS_ALL = false; // false: 自分だけ（app.js の PREVIEW）。全員に出すときは true
   const force = /[?&]news=1(?:&|$)/.test(location.search);
   if (force) { try { const u = new URL(location.href); u.searchParams.delete("news"); history.replaceState(null, "", u.pathname + u.search + u.hash) } catch (x) {} }
@@ -17,7 +17,7 @@
   #news .in{margin:auto;width:100%;max-width:420px;display:flex;flex-direction:column;align-items:center}
   #news h2{font-size:min(8vw,34px);font-weight:900;font-style:italic;margin:0;color:#0e0e10}
   #news .num{font-family:"Segoe UI Black",system-ui,sans-serif;font-weight:900;font-style:italic;color:#fff;font-size:min(35vw,150px);line-height:1.15;text-shadow:5px 5px 0 #0e0e10;margin:2px 0 8px;white-space:nowrap}
-  #news .band{background:#0e0e10;color:#fff;font-weight:900;font-size:min(5.2vw,22px);padding:10px 18px;transform:skewX(-8deg)}
+  #news .band{background:#0e0e10;color:#fff;font-weight:900;font-size:min(4.8vw,21px);padding:10px 14px;white-space:nowrap;transform:skewX(-8deg)}
   #news .row{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:18px;font-size:min(4.2vw,17px);font-weight:900;line-height:1.7;text-align:left}
   #news .row img{width:96px;height:112px;object-fit:contain}
   #news .row span{display:block}
@@ -40,8 +40,8 @@
     el.innerHTML = `<div class="in">
       <h2>行くだけで、えらい。</h2>
       <div class="num">+100</div>
-      <div class="band">ジムに行った日は100ポイント</div>
-      <div class="row"><img src="/chars/goro_1.webp?v=3d1" alt=""><div><span>回数を入れて</span><span>3セット記録すればOK</span><span>相棒もどんどん育つ</span></div></div>
+      <div class="band">3セットやれば100ポイント入ります</div>
+      <div class="row"><img src="/chars/goro_1.webp?v=3d1" alt=""><div><span>回数を入れて記録してね</span><span>はじめての日から入る</span><span>相棒もどんどん育つ</span></div></div>
       <button type="button">よっしゃ</button>
       <p>アプリを開くだけでは入りません</p></div>`;
     document.body.appendChild(el);
