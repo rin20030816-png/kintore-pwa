@@ -488,7 +488,7 @@ const DICT = {
   "週間": "Week",
   "月間": "Month",
   "順位を隠す": "Hide rankings",
-  "ポイントは、重さを自分のベストと比べて点にしたものです。種目・重さ・回数は、友達には見えません。": "Points compare your weights to your own best. Your exercises, weights and reps are not visible to friends.",
+  "ポイントは、重さを自分のベストと比べて点にしたものです。回数を入れたセットが3つ以上の日は、＋100点が入ります。種目・重さ・回数は、友達には見えません。": "Points compare your weights to your own best. Days with 3 or more sets with reps entered earn +100. Your exercises, weights and reps are not visible to friends.",
   "行った人：": "Went:",
   "この日は、だれも行ってないよ": "Nobody trained on this day",
   "行った日": "Days trained",

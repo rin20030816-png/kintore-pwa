@@ -155,7 +155,7 @@
       ${list}
       ${hide ? `<p class="fr-note">順位を隠しています（自分の点だけ表示）。</p>` : (mutual === 0 ? `<p class="fr-note">まだ、見られる友達がいません。友達を招待して、おたがいに「見せる」をONにすると、ここに並びます。</p>` : "")}
       <div class="fr-row" style="margin-top:10px"><span class="fr-tog"><button data-fr="hide" aria-pressed="${hide}" aria-label="順位を隠す"></button><span>順位を隠す</span></span></div>
-      <p class="fr-note">ポイントは、重さを自分のベストと比べて点にしたものです。種目・重さ・回数は、友達には見えません。</p></div>`;
+      <p class="fr-note">ポイントは、重さを自分のベストと比べて点にしたものです。回数を入れたセットが3つ以上の日は、＋100点が入ります。種目・重さ・回数は、友達には見えません。</p></div>`;
   }
 
   function calHTML() {

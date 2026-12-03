@@ -6,10 +6,9 @@
   const parseD = s => new Date(s + "T00:00:00");
   const ATT_PT = 100, ATT_MIN_SETS = 3;                            // 行った日ボーナス（点・必要なセット数）
   /* 行った日ボーナスを出す相手のスイッチ
-     ・いまは「自分だけ」（お試し）。自分のアカウントでログインすると自動で入る。?att=1 で入り、?att=off で切れる。
-     ・お試し中は、友達に送るポイントには足さない（自分の画面だけ変わる）。
-     ・全員に出すとき：下の ATT_ALL を true にする。 */
-  const ATT_ALL = false, ATT_KEY = "kt.att";
+     ・いまは「全員」（2026-12-03 公開）。友達に送るポイントにも足す。
+     ・自分だけのお試しにもどすとき：下の ATT_ALL を false にする（?att=1 / ?att=off、自分のアカウントは自動で入る。友達には送らない）。 */
+  const ATT_ALL = true, ATT_KEY = "kt.att";
   const trial = (() => {
     try {
       const m = /[?&]att=(1|off)(?:&|$)/.exec(location.search);
