@@ -5,7 +5,7 @@
    ・次のお知らせに差しかえるときは、ID と中身と UNTIL を変える。やめるときは、index.html の <script src="/news.js"> を消す。 */
 (function () {
   const ID = "att100-2", UNTIL = "2027-01-31", KEY = "kt.news";
-  const NEWS_ALL = false; // false: 自分だけ（app.js の PREVIEW）。全員に出すときは true
+  const NEWS_ALL = true; // 2026-12-03 全員に公開。false にすると自分だけ（app.js の PREVIEW）
   const force = /[?&]news=1(?:&|$)/.test(location.search);
   if (force) { try { const u = new URL(location.href); u.searchParams.delete("news"); history.replaceState(null, "", u.pathname + u.search + u.hash) } catch (x) {} }
   if (!force && !NEWS_ALL && !(typeof PREVIEW !== "undefined" && PREVIEW)) return;

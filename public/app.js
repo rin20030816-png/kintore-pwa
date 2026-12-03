@@ -121,7 +121,7 @@ const isCardio=name=>partOf(name)==="有酸素";
 /* 自分だけのお試しのスイッチ（お知らせ画面・自重のRMの直し）
    ・自分のアカウントでログインすると自動で入る（メールアドレスは書かず、ハッシュだけ）。?preview=1 で入り、?preview=off で切れる。
    ・全員に出すとき：BW_FIX_ALL（ここ）と NEWS_ALL（news.js）を true にする。 */
-const BW_FIX_ALL=false;
+const BW_FIX_ALL=true; // 2026-12-03 全員に公開
 const PREVIEW=(()=>{try{
   const m=/[?&]preview=(1|off)(?:&|$)/.exec(location.search);
   if(m){localStorage.setItem("kt.preview",m[1]==="1"?"1":"0");const u=new URL(location.href);u.searchParams.delete("preview");history.replaceState(null,"",u.pathname+u.search+u.hash)}
