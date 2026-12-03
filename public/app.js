@@ -140,7 +140,7 @@ const BW_NEW=BW_FIX_ALL||PREVIEW;
    腕立ては形で割合を変える（Ebben らの床反力計の値）、信頼できる値がない種目はRMを出さない。全員に出すときは BW2_ALL を true */
 const BW2_ALL=false;
 const BW2=BW2_ALL||PREVIEW;
-const PUSH_NOTE=BW2?"<br><span>腕立て伏せは形によって体重の49〜70%で計算します。アシストの種目は、体重から補助の重さを引きます。ハンギングレッグレイズは脚の重さ（体重の40%）＋加重で計算します。ほかの腹筋系や斜め懸垂などは、RMを出しません。</span>"
+const PUSH_NOTE=BW2?"<br><span>腕立て伏せは形によって体重の49〜70%で計算します。アシストの種目は、体重から補助の重さを引きます。ハンギングレッグレイズは脚の重さ（体重の40%）＋加重で計算します。ほかの腹筋系とバックエクステンションは、加重したときだけ、その重さでRMを出します。斜め懸垂などは、RMを出しません。</span>"
   :BW_NEW?"<br><span>腕立て伏せは体重の65%で計算し、腹筋系はRMを出しません。</span>":"";
 const PUSH_RATE=0.65,PUSH_RE=/腕立|プッシュアップ|push.?ups?/i,PUSH_HIGH_RE=/倒立|逆立ち|ハンドスタンド|パイク|handstand|pike/i;
 const KNEE_RE=/膝つき|膝付き|膝つい|ひざつき|ひざ付き|膝をつ|ニープッシュ|knee/i;
@@ -165,6 +165,8 @@ const bwKind=name=>{
 // ハンギングレッグレイズ：両脚の重さは体重の約40%（de Leva の体の部分の重さ。太もも・すね・足の合計×2）
 const HLEG_RE=/ハンギング.*レッグレイズ|hanging.*leg.?raise/i;
 const pushRate=name=>!BW2?PUSH_RATE:HLEG_RE.test(name)?0.4:KNEE_RE.test(name)?0.49:INCL_RE.test(name)?0.55:DECL_RE.test(name)?0.7:PUSH_RATE;
+// 腹筋系・バックエクステンションは、加重したときだけ、その重さでRMを出す（体重は足さない）。プランクは時間の種目なので出さない
+const addRM=name=>BW2&&bwKind(name)==="reps"&&REPS_RE.test(name)&&!/プランク|plank/i.test(name);
 // 自重の種目の、実際にかかる重さ
 const bwLoad=(name,body,w)=>{const k=bwKind(name);return k==="reps"?(w||0):k==="assist"?(body?Math.max(0,body-(w||0)):0):(body||0)*(k==="push"?pushRate(name):1)+(w||0)};
 /* ---- 消費カロリーの目安（ウォーキング・ランニング系のみ。水泳・バイクなどは対象外） ----
@@ -199,7 +201,7 @@ function info(name,date,s){
   // 腕立ては体重の一部。腹筋系は体の一部しか動かないので、体重を足さず、RMも出さない。アシストは体重−補助
   const L=bw?bwLoad(name,body,s.w):(s.w||0);
   const ok=s.r>0&&L>0;
-  const rm=ok&&kind!=="reps"?rmOf(L,s.r):null;
+  const rm=ok&&(kind!=="reps"||addRM(name))?rmOf(L,s.r):null;
   // アシストの重さは「大きいほど楽」なので、MAX更新には数えない
   return{L,body,bw,rm,rmPR:s.a?null:rm,vol:ok?L*s.r:0,mx:(s.r>0&&!s.a&&s.w>0&&kind!=="assist")?s.w:null};
 }
@@ -287,7 +289,7 @@ function editor(e,i,j){
   const s=e.sets[j],bw=isBW(e.name),body=bw?bwAt(S.date):null;
   return `<div class="ed" id="ed">
     <div class="ed-line"><label for="ed-w">${bwKind(e.name)==="assist"?((window.I18N&&I18N.lang==="en")?"Assist":"補助"):bw?"加重":"重量"}</label><input id="ed-w" data-f="ew" inputmode="decimal" value="${inW(s.w)}" placeholder="0"><span class="unit">kg</span>
-      <span class="ed-note${bw&&!body&&bwKind(e.name)!=="reps"?" warn":""}">${!bw?"":bwKind(e.name)==="reps"?"回数だけ記録します（RMは出しません）":!body?"体重が未入力です":bwKind(e.name)==="push"?`体重 ${wf(body)}kg の${Math.round(pushRate(e.name)*100)}% ＋ 加重 = ${wf(r2(bwLoad(e.name,body,s.w)))}kg`:bwKind(e.name)==="assist"?`体重 ${wf(body)}kg − 補助 ${wf(s.w||0)}kg = ${wf(r2(bwLoad(e.name,body,s.w)))}kg`:`体重 ${wf(body)}kg ＋ 加重 = ${wf(body+(s.w||0))}kg`}</span>${bw&&!body&&bwKind(e.name)!=="reps"?`<button class="btn sm" data-a="bwopen" style="border-color:var(--accent);color:var(--accent)">体重を入れる</button>`:""}</div>
+      <span class="ed-note${bw&&!body&&bwKind(e.name)!=="reps"?" warn":""}">${!bw?"":bwKind(e.name)==="reps"?(!addRM(e.name)?"回数だけ記録します（RMは出しません）":s.w>0?"加重した重さでRMを出します":"加重すると、その重さでRMを出します"):!body?"体重が未入力です":bwKind(e.name)==="push"?`体重 ${wf(body)}kg の${Math.round(pushRate(e.name)*100)}% ＋ 加重 = ${wf(r2(bwLoad(e.name,body,s.w)))}kg`:bwKind(e.name)==="assist"?`体重 ${wf(body)}kg − 補助 ${wf(s.w||0)}kg = ${wf(r2(bwLoad(e.name,body,s.w)))}kg`:`体重 ${wf(body)}kg ＋ 加重 = ${wf(body+(s.w||0))}kg`}</span>${bw&&!body&&bwKind(e.name)!=="reps"?`<button class="btn sm" data-a="bwopen" style="border-color:var(--accent);color:var(--accent)">体重を入れる</button>`:""}</div>
     <div class="steps">${W_STEPS.map(v=>`<button class="m" data-a="wstep" data-v="-${v}" aria-label="${v}キロ減らす">−${v}</button>`).join("")}${W_STEPS.map(v=>`<button class="p" data-a="wstep" data-v="${v}" aria-label="${v}キロ増やす">＋${v}</button>`).join("")}</div>
     <div class="ed-line"><label for="ed-r">回数</label><button class="btn" data-a="rstep" data-v="-1" aria-label="1回減らす">−1</button><input id="ed-r" data-f="er" inputmode="numeric" value="${s.r??""}" placeholder="-"><button class="btn" data-a="rstep" data-v="1" aria-label="1回増やす">＋1</button><span class="unit">回</span></div>
     <div class="reps">${R_CHIPS.map(v=>`<button data-a="rset" data-v="${v}" class="${s.r===v?"on":""}">${v}</button>`).join("")}</div>
@@ -335,7 +337,7 @@ function exCard(e,i){
       <button class="x" data-a="delset" data-i="${i}" data-j="${j}" aria-label="${j+1}セット目を消す">×</button></div>${on?editor(e,i,j):""}`}).join("");
   const pvTxt=pv?`前回 ${md(pv.date)}　${pv.e.sets.map(s=>setText(e.name,s)).join(SEP)}`:"前回の記録なし";
   return `<section class="ex" style="--pc:var(${PVAR[p]})">
-    <header><span class="chip">${esc(p)}</span>${bw?`<span class="chip bw">自重</span>`:""}<h3>${esc(e.name)}</h3>${bwKind(e.name)==="reps"?"":`<span class="rm">RM <b>${st.rm?wf(st.rm):"-"}</b> kg</span>`}</header>
+    <header><span class="chip">${esc(p)}</span>${bw?`<span class="chip bw">自重</span>`:""}<h3>${esc(e.name)}</h3>${bwKind(e.name)==="reps"&&!st.rm?"":`<span class="rm">RM<b>${st.rm?wf(st.rm):"-"}</b> kg</span>`}</header>
     <div class="prev"><span>${esc(pvTxt)}</span>${pv?`<button class="btn sm" data-a="copyprev" data-i="${i}">前回をコピー</button>`:""}</div>
     <div class="sets">${rows}</div>
     <div class="row" style="margin-top:8px"><button class="btn sm grad" data-a="addset" data-i="${i}">＋ セット</button>
