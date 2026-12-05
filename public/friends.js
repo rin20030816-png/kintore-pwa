@@ -16,6 +16,69 @@
   try { PENDING = localStorage.getItem(K_INV) } catch (e) {}
   const hideRank = () => { try { return localStorage.getItem(K_HIDE) === "1" } catch (e) { return false } };
 
+  /* ---------- 交換コード（QR・数字8けた）。招待リンクの代わり ----------
+     いまは自分のアカウントだけに出す（?fcode=1 / ?fcode=off）。全員に出すときは CODE_ALL を true にする。
+     コードのQR（/u/8けた）を読み取った人の「申請」は、だれでもできる。 */
+  const CODE_ALL = false, K_CODE = "kt.fcode", K_UCODE = "tsumitore.fcode.pending";
+  const CODE_UI = (() => {
+    try {
+      const m = /[?&]fcode=(1|off)(?:&|$)/.exec(location.search);
+      if (m) { localStorage.setItem(K_CODE, m[1] === "1" ? "1" : "0"); const u = new URL(location.href); u.searchParams.delete("fcode"); history.replaceState(null, "", u.pathname + u.search + u.hash) }
+      return CODE_ALL || localStorage.getItem(K_CODE) === "1";
+    } catch (e) { return CODE_ALL }
+  })();
+  let ownerChecked = false;
+  async function checkOwner() {   // 自分のアカウントなら、自動で出す（points.js と同じ。メールアドレスは書かず、ハッシュだけ）
+    if (CODE_UI || ownerChecked || !A.user || !A.user.email || !(window.crypto && crypto.subtle)) return;
+    ownerChecked = true;
+    try {
+      if (localStorage.getItem(K_CODE) !== null) return;
+      const h = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(A.user.email).trim().toLowerCase())))).map(b => b.toString(16).padStart(2, "0")).join("");
+      if (h === "bde4922b46499f3541ca7a4172478e30cecbf6ee51b403d49eb4a4f0082ad24c") { localStorage.setItem(K_CODE, "1"); location.reload() }
+    } catch (e) {}
+  }
+  let UCODE = null;
+  try { UCODE = localStorage.getItem(K_UCODE) } catch (e) {}
+  (function () {
+    const m = location.pathname.match(/^\/u\/([0-9]{8})\/?$/);
+    if (m) { UCODE = m[1]; try { localStorage.setItem(K_UCODE, UCODE) } catch (e) {} try { history.replaceState(null, "", "/") } catch (e) {} }
+  })();
+  const clearCode = () => { UCODE = null; try { localStorage.removeItem(K_UCODE) } catch (e) {} };
+  const fmtCode = c => c ? c.slice(0, 4) + "-" + c.slice(4) : "";
+  const codeUrl = c => location.origin + "/u/" + c;
+  const CODE_ST = { not_found: "このコードの人は見つかりません。数字を確かめてください。", too_many: "まちがいが続いたので、1時間ほど待ってから、もう一度お試しください。", self: "これは、あなた自身のコードです。", already: "もう友達です。", unavailable: "このコードでは、友達になれません。", my_full: "友達が30人います。これ以上は増やせません。", their_full: "相手の友達がいっぱいで、友達になれません。", too_many_requests: "返事待ちの申請が多すぎます。返事を待ってから、もう一度お試しください。", need_profile: "先に、表示名を決めてください。" };
+
+  // QRを描く部品は、コードを出すときにだけ読み込む
+  let qrLoading = false;
+  function loadQr() {
+    if (window.qrcode || qrLoading) return; qrLoading = true;
+    const s = document.createElement("script"); s.src = "/vendor/qrcode.js";
+    s.onload = () => render(); s.onerror = () => { qrLoading = false };
+    document.head.appendChild(s);
+  }
+  function qrSvg(text) {
+    if (!window.qrcode) { loadQr(); return `<div class="fr-qr"></div>` }
+    const q = window.qrcode(0, "M"); q.addData(text); q.make();
+    const n = q.getModuleCount(); let d = "";
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+    return `<div class="fr-qr"><svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" role="img" aria-label="交換コードのQR"><path d="${d}" fill="#000"/></svg></div>`;
+  }
+
+  async function sendByCode(raw) {   // コードを調べて、確かめてから、申請を送る
+    const lk = await SB.rpc("lookup_friend_code", { p_code: raw }); if (lk.error) throw lk.error;
+    const row = (lk.data || [])[0] || { status: "not_found" };
+    if (row.status !== "ok") { toast(CODE_ST[row.status] || "このコードは使えません。"); return false }
+    const yes = await askChoice("友達の申請", `${row.owner_name || "この人"}さんに、友達の申請を送りますか？ 相手が承認すると、友達になります。`, [{ label: "友達の申請を送る", value: true, pri: true }, { label: "やめる", value: false }]);
+    if (!yes) return true;
+    const sn = await SB.rpc("send_friend_request", { p_code: raw }); if (sn.error) throw sn.error;
+    const res = (sn.data || [])[0] || { status: "not_found" };
+    if (res.status === "sent") toast("申請を送りました。相手が承認すると、友達になります");
+    else if (res.status === "friends") toast((res.owner_name || "友達") + "さんと、友達になりました");
+    else toast(CODE_ST[res.status] || "申請できませんでした。");
+    FR.loaded = false;
+    return true;
+  }
+
   // 招待リンク（/f/12文字）で開いたら、トークンを覚えて、URLをトップに戻す
   (function () {
     const m = location.pathname.match(/^\/f\/([0-9a-fA-F]{12})\/?$/);
@@ -67,6 +130,10 @@
       FR.loaded = true;
       const nw = await SB.rpc("take_invite_news");
       (nw.data || []).forEach(n => toast((n.friend_name || "だれか") + "さんが、招待を使って友達になりました"));
+      if (CODE_UI && FR.profile) {   // 読めなくても、友達タブのほかの部分は出す
+        const [mc, rq] = await Promise.all([SB.rpc("my_friend_code"), SB.rpc("list_friend_requests")]);
+        FR.code = mc.error ? null : mc.data; FR.requests = rq.error ? [] : (rq.data || []); FR.codeErr = !!(mc.error || rq.error); FR.codeMissing = !!(mc.error && mc.error.code === "PGRST202");   // データベースの準備(friend_codes.sql)がまだなら、今まで通り招待リンクを出す
+      }
       if (FR.profile && FR.profile.share) syncPoints(false);
     } catch (e) { FR.msg = "読み込めませんでした。電波を確認して、「更新」を押してください。" }
     FR.loading = false; render();
@@ -128,6 +195,16 @@
   .fr-old{border-top:1px solid var(--line);padding:10px 0}
   .fr-oldh{display:flex;align-items:center;gap:8px;justify-content:space-between}
   .fr-oldh small{display:block;color:var(--muted);font-size:11px;font-weight:500}
+  .fr-qr{width:200px;height:200px;margin:4px auto 8px;background:#fff;border-radius:10px;padding:16px;box-sizing:border-box}
+  .fr-qr svg{width:100%;height:100%;display:block}
+  .fr-code{text-align:center;font-family:var(--f-display);font-weight:800;font-size:38px;letter-spacing:3px;user-select:all}
+  .fr-codebtn{justify-content:center;margin-top:6px}
+  #fr-codein{font-size:20px;letter-spacing:2px;font-family:var(--f-display)}
+  .fr-reqs{border:2px solid var(--accent)}
+  .fr-req{padding:8px 0;border-top:1px solid var(--line)}.fr-req:first-of-type{border-top:0}
+  .fr-req>b{display:block;font-size:19px;margin-bottom:8px}
+  .fr-ok{display:block;width:100%;padding:17px;font-size:19px}
+  .fr-sub{margin-top:8px}.fr-sub>button{flex:1}
   @media (prefers-reduced-motion: reduce){.fr-new{animation:none}}
   `;
   document.head.appendChild(style);
@@ -153,7 +230,7 @@
     return `<div class="card"><h2>${FR.range === "week" ? "週間ランキング（直近7日）" : "月間ランキング（今月）"}</h2>
       <div class="fr-seg"><button data-fr="range" data-v="week" aria-pressed="${FR.range === "week"}">週間</button><button data-fr="range" data-v="month" aria-pressed="${FR.range === "month"}">月間</button></div>
       ${list}
-      ${hide ? `<p class="fr-note">順位を隠しています（自分の点だけ表示）。</p>` : (mutual === 0 ? `<p class="fr-note">まだ、見られる友達がいません。友達を招待して、おたがいに「見せる」をONにすると、ここに並びます。</p>` : "")}
+      ${hide ? `<p class="fr-note">順位を隠しています（自分の点だけ表示）。</p>` : (mutual === 0 ? `<p class="fr-note">まだ、見られる友達がいません。${CODE_UI ? "友達を追加して" : "友達を招待して"}、おたがいに「見せる」をONにすると、ここに並びます。</p>` : "")}
       <div class="fr-row" style="margin-top:10px"><span class="fr-tog"><button data-fr="hide" aria-pressed="${hide}" aria-label="順位を隠す"></button><span>順位を隠す</span></span></div>
       <p class="fr-note">ポイントは、重さを自分のベストと比べて点にしたものです。回数を入れたセットが3つ以上の日は、＋100点が入ります。種目・重さ・回数は、友達には見えません。</p></div>`;
   }
@@ -179,6 +256,14 @@
       <div class="fr-who"><b>${Number(sel.slice(5, 7))}/${Number(sel.slice(8))}</b>　${who.length ? "行った人： " + who.map(esc).join(SEP) : "この日は、だれも行ってないよ"}</div></div>`;
   }
 
+  // 開いた・閉じたを覚える1枚（交換コード用）
+  function addHTML() {
+    if (!CODE_UI || FR.codeMissing) return "";
+    const U = typeof UI2 !== "undefined" && UI2, open = "code" in FR.open ? FR.open.code : !FR.friends.length;
+    return U ? `<details class="card fr-acc" data-sec="code"${open ? " open" : ""}><summary><h2>友達を追加する</h2><small>QR・8けたのコード</small></summary><div class="fr-accb">${codeHTML()}</div></details>`
+      : `<div class="card"><h2>友達を追加する</h2>${codeHTML()}</div>`;
+  }
+
   function manageHTML() {
     const p = FR.profile, since = s => { const d = new Date(s); return (d.getMonth() + 1) + "/" + d.getDate() + " から" };
     const friends = FR.friends.length ? FR.friends.map(f => `<div class="fr-fr"><span class="nm">${esc(f.display_name || "（名前なし）")}<small>${since(f.since)}${f.they_share ? "" : "　・　相手は「見せる」がOFF"}</small></span><button class="btn sm" data-fr="unfriend" data-v="${f.friend_id}" data-n="${esc(f.display_name)}">友達をやめる</button><button class="btn sm" data-fr="block" data-v="${f.friend_id}" data-n="${esc(f.display_name)}">ブロック</button></div>`).join("") : `<p class="fr-note" style="margin:0">まだ友達がいません。</p>`;
@@ -199,6 +284,14 @@
     const sec = (k, title, sub, inner, forceOpen) => U
       ? `<details class="card fr-acc" data-sec="${k}"${(k in FR.open ? FR.open[k] : forceOpen) ? " open" : ""}><summary><h2>${title}</h2><small>${sub}</small></summary><div class="fr-accb">${inner}</div></details>`
       : `<div class="card"><h2>${title}</h2>${inner}</div>`;
+    const tail = sec("fr", "友達", FR.friends.length ? FR.friends.length + "人" : "まだいません", `${friends}${blocks}
+        <p class="fr-note">「友達をやめる」でおたがいに見えなくなります。「ブロック」すると、友達から消えて、${CODE_UI ? "申請も" : "招待も"}使えなくなります。</p>`)
+      + sec("set", "あなたの設定", "表示名・友達に見せる：" + (p && p.share ? "ON" : "OFF"), `
+        <div class="fr-name"><input id="fr-name" maxlength="12" value="${esc(p ? p.display_name : "")}" placeholder="表示名（12文字まで）" aria-label="表示名"><button class="btn" data-fr="savename">保存</button></div>
+        <p class="fr-note">友達に表示される名前です。メールアドレスは、友達には見えません。</p>
+        <div class="fr-row" style="margin-top:12px"><span class="fr-tog"><button data-fr="share" data-v="${p && p.share ? "off" : "on"}" aria-pressed="${!!(p && p.share)}" aria-label="友達に見せる"></button><span>友達に見せる：${p && p.share ? "ON" : "OFF"}</span></span></div>
+        <p class="fr-note">ONにすると、あなたの「行った日」と「ポイント」が、友達に見えます（種目・重さ・回数・体重は見えません）。<b>おたがいにONのときだけ</b>、友達の分も見られます。OFFにすると、送ったデータは消えます。</p>`);
+    if (CODE_UI && !FR.codeMissing) return tail;   // 「友達を追加する」は、見つけやすいように画面の上に出す（addHTML）
     return sec("inv", "友達を招待する", "リンクを作って送る", `
         <p class="fr-note" style="margin:0 0 8px">リンクは、2種類から選べます。<br><b>1人用</b>：1人だけ使えて、7日で切れます。1人の友達につき、1本ずつ作ります。<br><b>グループ用</b>：5人まで使えて、3日で切れます。LINEのグループなどに、1本送れます（同時に2本まで）。<br>使い終わったリンクは、自動で一覧から消えます。</p>
         <div class="fr-kind"><label><input type="radio" name="fr-kind" value="1" ${kind === "1" ? "checked" : ""}> 1人用（7日）</label><label><input type="radio" name="fr-kind" value="5" ${kind === "5" ? "checked" : ""}> グループ用（5人まで・3日）</label></div>
@@ -207,18 +300,41 @@
         <p class="fr-note" style="margin:4px 0 0">メモは、あなただけに見えます（友達には見えません）。${full ? "<b>使っていないリンクが5本あるので、いまは新しく作れません。使われるか、削除すると、作れます。</b>" : ""}</p>
         ${freshBox}${restBox}
         <p class="fr-note">友達は最大30人です（いま ${FR.friends.length}人）。名前やメールアドレスで、友達を探すことはできません。</p>`, !!fresh)
-      + sec("fr", "友達", FR.friends.length ? FR.friends.length + "人" : "まだいません", `${friends}${blocks}
-        <p class="fr-note">「友達をやめる」でおたがいに見えなくなります。「ブロック」すると、友達から消えて、招待も使えなくなります。</p>`)
-      + sec("set", "あなたの設定", "表示名・友達に見せる：" + (p && p.share ? "ON" : "OFF"), `
-        <div class="fr-name"><input id="fr-name" maxlength="12" value="${esc(p ? p.display_name : "")}" placeholder="表示名（12文字まで）" aria-label="表示名"><button class="btn" data-fr="savename">保存</button></div>
-        <p class="fr-note">友達に表示される名前です。メールアドレスは、友達には見えません。</p>
-        <div class="fr-row" style="margin-top:12px"><span class="fr-tog"><button data-fr="share" data-v="${p && p.share ? "off" : "on"}" aria-pressed="${!!(p && p.share)}" aria-label="友達に見せる"></button><span>友達に見せる：${p && p.share ? "ON" : "OFF"}</span></span></div>
-        <p class="fr-note">ONにすると、あなたの「行った日」と「ポイント」が、友達に見えます（種目・重さ・回数・体重は見えません）。<b>おたがいにONのときだけ</b>、友達の分も見られます。OFFにすると、送ったデータは消えます。</p>`);
+      + tail;
+  }
+
+  function requestsHTML() {
+    const rq = FR.requests || [];
+    if (!CODE_UI || !rq.length) return "";
+    return `<div class="card fr-reqs"><h2>友達の申請（${rq.length}件）</h2>${rq.map(r => `<div class="fr-req"><b>${esc(r.from_name || "（名前なし）")}</b><button class="btn grad fr-ok" data-fr="req-ok" data-v="${esc(r.from_id)}">承認する</button><div class="fr-row fr-sub"><button class="btn" data-fr="req-no" data-v="${esc(r.from_id)}">断る</button><button class="btn" data-fr="req-block" data-v="${esc(r.from_id)}" data-n="${esc(r.from_name)}">ブロック</button></div></div>`).join("")}
+      <p class="fr-note">承認するまで、友達にはなりません。断ったことは、相手には知らせません。</p></div>`;
+  }
+
+  function codeHTML() {
+    const c = FR.code;
+    const mine = c ? `${qrSvg(codeUrl(c))}<div class="fr-code">${fmtCode(c)}</div>
+        <div class="fr-row fr-codebtn"><button class="btn" data-fr="copy" data-v="${esc(fmtCode(c))}">コピー</button>${navigator.share ? `<button class="btn" data-fr="share" data-v="${esc(codeUrl(c))}">送る</button>` : ""}<button class="btn sm" data-fr="code-reset">作り直す</button></div>
+        <p class="fr-note">相手にQRをカメラで読み取ってもらうか、8けたの数字を伝えてください。<b>あなたが承認するまで、友達にはなりません。</b>知らない人に広まったら、「作り直す」と古いコードは使えなくなります。</p>`
+      : `<p class="msg" style="margin-top:0">${FR.codeErr ? "コードを読み込めませんでした。少し待って、「更新」を押してください。" : "読み込み中…"}</p>`;
+    return `${mine}
+        <h2 style="margin:16px 0 6px">相手のコードを入れる</h2>
+        <div class="fr-name"><input id="fr-codein" inputmode="numeric" autocomplete="off" maxlength="9" value="${esc(FR.codeDraft || "")}" placeholder="数字8けた" aria-label="相手の交換コード"><button class="btn grad" data-fr="code-find" ${FR.busy ? "disabled" : ""}>さがす</button></div>
+        <p class="fr-note">友達は最大30人です（いま ${FR.friends.length}人）。名前やメールアドレスで、友達を探すことはできません。</p>`;
+  }
+
+  async function findCode() {
+    if (FR.busy) return;
+    const raw = String((document.getElementById("fr-codein") || {}).value || "").trim();
+    if (raw.replace(/[^0-9０-９]/g, "").length !== 8) return toast("数字8けたを入れてください");
+    FR.busy = true;
+    try { if (await sendByCode(raw)) FR.codeDraft = "" } catch (e) { toast("うまくいきませんでした。もう一度お試しください。") }
+    FR.busy = false;
+    if (!FR.loaded) load(); else render();
   }
 
   function vFriends() {
     if (!A.user) return `<div class="card"><h2>友達</h2><p class="muted">友達機能は、ログインすると使えます。ログインすると、友達と「行った日」や「ポイント」を見せ合えます。</p><button class="btn grad" data-a="gomenu" data-v="data" style="width:100%;padding:12px">ログインする</button></div>`;
-    if (FR.uid !== A.user.id) { FR.uid = A.user.id; FR.loaded = false; FR.profile = null; FR.friends = []; FR.blocks = []; FR.act = []; FR.invites = []; FR.msg = "" }   // 別のアカウントのデータは、持ち越さない
+    if (FR.uid !== A.user.id) { FR.uid = A.user.id; FR.loaded = false; FR.profile = null; FR.friends = []; FR.blocks = []; FR.act = []; FR.invites = []; FR.code = null; FR.requests = []; FR.codeDraft = ""; FR.msg = "" }   // 別のアカウントのデータは、持ち越さない
     if (!FR.loaded) {
       if (FR.msg && !FR.loading) return `<div class="card"><p class="msg" style="margin-top:0">${esc(FR.msg)}</p><button class="btn" data-fr="reload">更新</button></div>`;
       if (!FR.loading) setTimeout(load, 0);
@@ -227,7 +343,7 @@
     if (!FR.profile) return `<div class="card"><h2>友達</h2><p class="muted" style="margin-top:0">はじめに、友達に表示される名前を決めてください（12文字まで）。メールアドレスは、友達には見えません。</p>
       <div class="fr-name"><input id="fr-name" maxlength="12" placeholder="表示名" aria-label="表示名"><button class="btn grad" data-fr="makename">決める</button></div>${FR.msg ? `<p class="msg">${esc(FR.msg)}</p>` : ""}</div>`;
     const top = `<div class="fr-row" style="margin-bottom:10px"><b style="flex:1;font-size:16px">友達</b><button class="btn sm" data-fr="reload">更新</button></div>${FR.msg ? `<p class="msg">${esc(FR.msg)}</p>` : ""}${FR.profile.share ? "" : `<div class="banner" style="margin-bottom:12px"><b>「友達に見せる」がOFFです。ONにすると、友達の記録も見られます（おたがいさま）。</b><button class="btn sm" data-fr="share" data-v="on">ONにする</button></div>`}`;
-    return top + rankHTML() + calHTML() + manageHTML();
+    return top + requestsHTML() + addHTML() + rankHTML() + calHTML() + manageHTML();
   }
 
   /* ---------- 操作 ---------- */
@@ -260,7 +376,7 @@
     await load();
     setTimeout(() => { const el = document.getElementById("fr-new"); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }) }, 80);
   }
-  async function copyText(t) { try { await navigator.clipboard.writeText(t); toast("リンクをコピーしました") } catch (e) { window.prompt("このリンクをコピーしてください", t) } }
+  async function copyText(t) { try { await navigator.clipboard.writeText(t); toast(/^http/.test(t) ? "リンクをコピーしました" : "コピーしました") } catch (e) { window.prompt("このリンクをコピーしてください", t) } }
   async function shareLink(url) {
     const msg = { title: "筋トレは力なり", text: "筋トレの記録アプリで、友達になろう！", url };
     if (navigator.share) { try { await navigator.share(msg); return } catch (e) { if (e && e.name === "AbortError") return } }
@@ -269,7 +385,8 @@
   async function rpcDo(name, args, okMsg) { const r = await SB.rpc(name, args); if (r.error) return say("うまくいきませんでした。もう一度お試しください。"); toast(okMsg); FR.loaded = false; load() }
 
   // 1人用／グループ用の切り替え（メモの下書きは、描き直しで消えないように覚えておく）
-  document.addEventListener("input", ev => { if (ev.target && ev.target.id === "fr-invnote") FR.draft = ev.target.value });
+  document.addEventListener("input", ev => { if (ev.target && ev.target.id === "fr-invnote") FR.draft = ev.target.value; if (ev.target && ev.target.id === "fr-codein") FR.codeDraft = ev.target.value });
+  document.addEventListener("keydown", ev => { if (ev.key === "Enter" && ev.target && ev.target.id === "fr-codein") findCode() });
   document.addEventListener("toggle", ev => { const d = ev.target; if (d && d.matches && d.matches("details.fr-acc")) FR.open[d.dataset.sec] = d.open }, true);   // 開いた・閉じたを覚える（画面を描きなおしても、そのまま）
   document.addEventListener("change", ev => { const r = ev.target; if (r && r.name === "fr-kind") { FR.kind = r.value; render() } });
   document.addEventListener("click", async ev => {
@@ -293,6 +410,15 @@
       } else shareLink(v);
     }
     else if (a === "invite") doInvite();
+    else if (a === "code-find") findCode();
+    else if (a === "code-reset") { if (await askChoice("コードを作り直す", "今のコードとQRは使えなくなり、まだ承認していない申請も消えます。作り直しますか？", [{ label: "作り直す", value: true, pri: true }, { label: "やめる", value: false }])) rpcDo("reset_friend_code", {}, "新しいコードにしました") }
+    else if (a === "req-ok" || a === "req-no") {
+      const r = await SB.rpc("respond_friend_request", { p_from: v, p_accept: a === "req-ok" });
+      if (r.error) return say("うまくいきませんでした。もう一度お試しください。");
+      toast(r.data === "ok" ? "友達になりました" : r.data === "declined" ? "申請を断りました" : CODE_ST[r.data] || "この申請は、もうありません。");
+      FR.loaded = false; load();
+    }
+    else if (a === "req-block") { if (await askChoice("ブロックする", `${b.dataset.n || "この人"}さんをブロックしますか？ この人からの申請は届かなくなります。相手には知らせません。`, [{ label: "ブロックする", value: true, pri: true }, { label: "やめる", value: false }])) rpcDo("block_user", { p_user: v }, "ブロックしました") }
     else if (a === "copy") copyText(v);
     else if (a === "unfriend") { if (await askChoice("友達をやめる", `${b.dataset.n || "この人"}さんと、友達をやめますか？ おたがいに見えなくなります。`, [{ label: "友達をやめる", value: true, pri: true }, { label: "やめない", value: false }])) rpcDo("remove_friend", { p_friend: v }, "友達をやめました") }
     else if (a === "block") { if (await askChoice("ブロックする", `${b.dataset.n || "この人"}さんをブロックしますか？ 友達から消えて、招待も使えなくなります。相手には知らせません。`, [{ label: "ブロックする", value: true, pri: true }, { label: "やめる", value: false }])) rpcDo("block_user", { p_user: v }, "ブロックしました") }
@@ -335,6 +461,26 @@
     } catch (e) { toast("うまくいきませんでした。リンクをもう一度開いてください。") }
     handling = false;
   }
+  /* ---------- 交換コードのQR（/u/8けた）から来たとき ---------- */
+  async function handleCode() {
+    if (handling || !UCODE || !A.user || !A.ready) return; handling = true;
+    const code = UCODE;
+    try {
+      const prof = (await SB.from("profiles").select("display_name").eq("user_id", A.user.id).maybeSingle()).data;
+      if (!prof) {
+        const name = await askName(); if (!name) { handling = false; return }   // やめても、コードは覚えておく
+        const r = await SB.from("profiles").upsert({ user_id: A.user.id, display_name: name }, { onConflict: "user_id" }); if (r.error) throw r.error;
+      }
+      clearCode();
+      await sendByCode(code);
+      if (!FR.loaded) { S.tab = "friends"; render() }
+    } catch (e) { clearCode(); toast("うまくいきませんでした。QRをもう一度読み取ってください。") }
+    handling = false;
+  }
+  // ログインしていない人がQRから来たら、ログインをうながす
+  if (UCODE) setTimeout(() => { if (UCODE && !A.user) { toast("友達のコードから来ました。ログインすると、申請できます"); S.tab = "menu"; S.menu = "data"; render() } }, 3000);
+  setTimeout(() => { try { if (UCODE && A.user && A.ready) handleCode() } catch (e) {} }, 3500);
+
   // ログインが落ち着いたら、プロフィールを確かめて（「見せる」がONなら）ポイントを送る
   let profChecked = null;
   async function checkProfile() {
@@ -347,7 +493,7 @@
   const _render = window.render;
   window.render = function () {
     _render.apply(this, arguments);
-    try { if (A.user && A.ready) { setTimeout(checkProfile, 0); if (PENDING && !handling) setTimeout(handlePending, 0) } else if (!A.user) profChecked = null } catch (e) {}
+    try { if (A.user && A.ready) { setTimeout(checkProfile, 0); setTimeout(checkOwner, 0); if (PENDING && !handling) setTimeout(handlePending, 0); if (UCODE && !handling) setTimeout(handleCode, 0) } else if (!A.user) profChecked = null } catch (e) {}
   };
   setTimeout(() => { try { if (PENDING && A.user && A.ready) handlePending() } catch (e) {} }, 3500);
   // ログインしていない人が招待リンクで来たら、ログインをうながす
