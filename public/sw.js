@@ -3,7 +3,7 @@
    方針: 自分のサイトのファイルは「まずネット、遅い・つながらないときだけ保存分」。
          → 更新した版が必ず届く。オフラインでも開く。
    /api と Supabase（ログイン・同期）は一切さわらない。 */
-const CACHE = "kintore-shell-v23";
+const CACHE = "kintore-shell-v24";
 const FONTS = "kintore-fonts-v1";
 const SHELL = ["/", "/app.css", "/i18n.js", "/app.js", "/store.js", "/mascot.js", "/points.js", "/pet.js", "/friends.js", "/news.js", "/config.js", "/vendor/supabase.js",
   "/mascot/bolt_jump.webp", "/mascot/bolt_think.webp", "/mascot/bolt_tired.webp",
@@ -30,7 +30,9 @@ function networkFirst(req) {
     const timer = setTimeout(async () => { const c = await fromCache(req); if (c) finish(c) }, 4000);
     fetch(req).then(async res => {
       clearTimeout(timer);
-      if (res && res.ok && res.type === "basic" && !new URL(req.url).search) {
+      // 招待リンク（/f/…）は、合言葉がアドレスに入っているので、端末に保存しない
+      const u = new URL(req.url);
+      if (res && res.ok && res.type === "basic" && !u.search && !u.pathname.startsWith("/f/") && !u.pathname.startsWith("/u/")) {
         const c = await caches.open(CACHE); c.put(req, res.clone());
       }
       finish(res);

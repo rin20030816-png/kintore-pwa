@@ -243,6 +243,13 @@ function onRemote(kind,p){
 }
 
 /* ---------- ログイン・ログアウト・削除 ---------- */
+// ログイン情報を、この端末から必ず消す。
+// （圏外やサーバーの不調で signOut が失敗すると、ライブラリは端末にログイン情報を残すので、次に開いた人に記録が見えてしまう）
+async function dropSession(opt){
+  let ok=false;
+  try{const r=await SB.auth.signOut(opt);ok=!(r&&r.error)}catch(e){}
+  if(!ok){try{Object.keys(localStorage).filter(k=>/^sb-.+-auth-token/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}}
+}
 const authErr=e=>{const m=String(e&&e.message||"");return /rate|too many|seconds/i.test(m)?"短い間に送りすぎました。しばらく待ってからやり直してください。":"うまくいきませんでした。時間をおいてやり直してください。"};
 const val=id=>{const el=document.getElementById(id);return el?el.value:""};
 async function authSendCode(){
@@ -276,7 +283,7 @@ async function doSignOut(){
     if(c!=="yes")return;
   }
   unsubscribeRealtime();
-  try{await SB.auth.signOut()}catch(e){}
+  await dropSession();
   A.user=null;A.ready=false;A.starting=false;A.quota=null;wipeLocal();setStatus();render();toast("ログアウトしました");
 }
 async function doDeleteAccount(){
@@ -290,7 +297,7 @@ async function doDeleteAccount(){
     A.busy=false;
     if(error){A.delMsg="削除できませんでした。時間をおいてやり直してください。";return render()}
     unsubscribeRealtime();
-    try{await SB.auth.signOut({scope:"local"})}catch(e){}
+    await dropSession({scope:"local"});
     A.user=null;A.ready=false;A.starting=false;A.quota=null;
   }
   wipeLocal();setStatus();render();toast("記録をすべて消しました");
