@@ -1,10 +1,10 @@
 "use strict";
-/* お知らせ（開いたときに、端末ごとに1回だけ出す）。いまの内容：行った日ボーナス（+100pt）。
+/* お知らせ（開いたときに、端末ごとに1回だけ出す）。いまの内容：友達の追加がQR・8けたのコードになった。
    ・記録がある人にだけ出す。ログイン中は、記録の読みこみが終わってから。ほかの画面（お祝い・進化など）が出ているときは待つ。
    ・見たかどうかは、この端末だけに覚える（localStorage "kt.news"）。?news=1 で、もう一度出せる。
    ・次のお知らせに差しかえるときは、ID と中身と UNTIL を変える。やめるときは、index.html の <script src="/news.js"> を消す。 */
 (function () {
-  const ID = "att100-2", UNTIL = "2027-01-31", KEY = "kt.news";
+  const ID = "fcode-1", UNTIL = "2026-12-31", KEY = "kt.news";
   const NEWS_ALL = true; // 2026-12-03 全員に公開。false にすると自分だけ（app.js の PREVIEW）
   const force = /[?&]news=1(?:&|$)/.test(location.search);
   if (force) { try { const u = new URL(location.href); u.searchParams.delete("news"); history.replaceState(null, "", u.pathname + u.search + u.hash) } catch (x) {} }
@@ -38,12 +38,12 @@
     const el = document.createElement("div");
     el.id = "news"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "お知らせ");
     el.innerHTML = `<div class="in">
-      <h2>行くだけで、えらい。</h2>
-      <div class="num">+100</div>
-      <div class="band">3セットやれば100ポイント入ります</div>
-      <div class="row"><img src="/chars/goro_1.webp?v=3d1" alt=""><div><span>回数を入れて記録してね</span><span>はじめての日から入る</span><span>相棒もどんどん育つ</span></div></div>
-      <button type="button">よっしゃ</button>
-      <p>アプリを開くだけでは入りません</p></div>`;
+      <h2>友達の追加が、かんたんに。</h2>
+      <div class="num">QR</div>
+      <div class="band">8けたの数字でもOK</div>
+      <div class="row"><img src="/chars/goro_2.webp?v=3d1" alt=""><div><span>「友達」タブでQRを見せるだけ</span><span>承認するまで、友達にはならない</span><span>招待リンクは終了しました</span></div></div>
+      <button type="button">わかった</button>
+      <p>友達機能は、ログインすると使えます</p></div>`;
     document.body.appendChild(el);
     const b = el.querySelector("button");
     b.addEventListener("click", () => { el.remove(); st.remove() });
