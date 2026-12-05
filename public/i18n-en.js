@@ -617,6 +617,8 @@ const DICT = {
   "うまくいきませんでした。リンクをもう一度開いてください。": "That didn't work. Please open the link again.",
   "招待リンクから来ました。ログインすると、友達になれます": "You came from an invite link. Log in to become friends",
   "友達を追加する": "Add a friend",
+  "招待リンクは、使えなくなりました。相手のQRか8けたのコードで、申請してください": "Invite links no longer work. Send a request using your friend's QR or 8-digit code",
+  "{0}さんをブロックしますか？ 友達から消えて、申請も使えなくなります。相手には知らせません。": "Block {0}? They'll be removed from your friends and can't send you requests. They won't be notified.",
   "QR・8けたのコード": "QR or 8-digit code",
   "作り直す": "New code",
   "相手にQRをカメラで読み取ってもらうか、8けたの数字を伝えてください。": "Have your friend scan the QR with their camera, or tell them the 8-digit number. ",

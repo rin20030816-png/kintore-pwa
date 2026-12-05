@@ -17,9 +17,9 @@
   const hideRank = () => { try { return localStorage.getItem(K_HIDE) === "1" } catch (e) { return false } };
 
   /* ---------- 交換コード（QR・数字8けた）。招待リンクの代わり ----------
-     いまは自分のアカウントだけに出す（?fcode=1 / ?fcode=off）。全員に出すときは CODE_ALL を true にする。
+     全員に出している（CODE_ALL）。招待リンクは、画面からも、データベース(friend_invites_off.sql)でも止める。
      コードのQR（/u/8けた）を読み取った人の「申請」は、だれでもできる。 */
-  const CODE_ALL = false, K_CODE = "kt.fcode", K_UCODE = "tsumitore.fcode.pending";
+  const CODE_ALL = true, K_CODE = "kt.fcode", K_UCODE = "tsumitore.fcode.pending";
   const CODE_UI = (() => {
     try {
       const m = /[?&]fcode=(1|off)(?:&|$)/.exec(location.search);
@@ -421,7 +421,7 @@
     else if (a === "req-block") { if (await askChoice("ブロックする", `${b.dataset.n || "この人"}さんをブロックしますか？ この人からの申請は届かなくなります。相手には知らせません。`, [{ label: "ブロックする", value: true, pri: true }, { label: "やめる", value: false }])) rpcDo("block_user", { p_user: v }, "ブロックしました") }
     else if (a === "copy") copyText(v);
     else if (a === "unfriend") { if (await askChoice("友達をやめる", `${b.dataset.n || "この人"}さんと、友達をやめますか？ おたがいに見えなくなります。`, [{ label: "友達をやめる", value: true, pri: true }, { label: "やめない", value: false }])) rpcDo("remove_friend", { p_friend: v }, "友達をやめました") }
-    else if (a === "block") { if (await askChoice("ブロックする", `${b.dataset.n || "この人"}さんをブロックしますか？ 友達から消えて、招待も使えなくなります。相手には知らせません。`, [{ label: "ブロックする", value: true, pri: true }, { label: "やめる", value: false }])) rpcDo("block_user", { p_user: v }, "ブロックしました") }
+    else if (a === "block") { if (await askChoice("ブロックする", `${b.dataset.n || "この人"}さんをブロックしますか？ 友達から消えて、${CODE_UI ? "申請も" : "招待も"}使えなくなります。相手には知らせません。`, [{ label: "ブロックする", value: true, pri: true }, { label: "やめる", value: false }])) rpcDo("block_user", { p_user: v }, "ブロックしました") }
     else if (a === "unblock") rpcDo("unblock_user", { p_user: v }, "ブロックを解除しました");
     else if (a === "revoke") { if (await askChoice("リンクを削除", "このリンクを削除しますか？ まだ使われていなければ、このリンクでは、友達になれなくなります。", [{ label: "削除する", value: true, pri: true }, { label: "やめる", value: false }])) { if (FR.newInvite === v) FR.newInvite = null; rpcDo("revoke_invite", { p_token: v }, "リンクを削除しました") } }
   });
@@ -443,6 +443,7 @@
     if (handling || !PENDING || !A.user || !A.ready) return; handling = true;
     const tok = PENDING;
     const clear = () => { PENDING = null; try { localStorage.removeItem(K_INV) } catch (e) {} };
+    if (CODE_ALL) { clear(); toast("招待リンクは、使えなくなりました。相手のQRか8けたのコードで、申請してください"); handling = false; return }   // 前に配った招待リンクを開いた人へ
     try {
       let prof = (await SB.from("profiles").select("display_name").eq("user_id", A.user.id).maybeSingle()).data;
       if (!prof) {
@@ -497,7 +498,8 @@
   };
   setTimeout(() => { try { if (PENDING && A.user && A.ready) handlePending() } catch (e) {} }, 3500);
   // ログインしていない人が招待リンクで来たら、ログインをうながす
-  if (PENDING) setTimeout(() => { if (PENDING && !A.user) { toast("招待リンクから来ました。ログインすると、友達になれます"); S.tab = "menu"; S.menu = "data"; _render() } }, 3000);
+  if (PENDING && CODE_ALL) setTimeout(() => { if (PENDING && !A.user) { PENDING = null; try { localStorage.removeItem(K_INV) } catch (e) {} toast("招待リンクは、使えなくなりました。相手のQRか8けたのコードで、申請してください") } }, 3000);
+  else if (PENDING) setTimeout(() => { if (PENDING && !A.user) { toast("招待リンクから来ました。ログインすると、友達になれます"); S.tab = "menu"; S.menu = "data"; _render() } }, 3000);
   // 「友達」タブは、最初の画面を描いたあとに足している。ここで描きなおして、ログインしていなくても最初から出す
   render();
 })();
