@@ -157,6 +157,10 @@ button.tile:hover{border-color:var(--muted)}
 .ed-line label{font-family:var(--f-display);font-size:12px;font-weight:700;letter-spacing:.14em;color:var(--muted);width:3.4em}
 .ed-line input{width:5.2em;border:1px solid var(--line);border-radius:var(--r);background:var(--s2);padding:4px 10px;text-align:right;font-family:var(--f-display);font-size:30px;font-weight:800;color:var(--ink)}
 .ed-line .unit{font-size:12px;color:var(--muted);font-weight:700}
+.ed-reps{flex-wrap:nowrap}
+.ed-line.ed-reps input{flex:1;width:0;min-width:0}
+.ed-reps .btn{flex:none;min-width:48px}
+.ed-done{width:100%;padding:15px;font-size:19px}
 .ed-note{font-size:12px;color:var(--muted)}
 .ed-note.warn{color:var(--accent);font-weight:700}
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}

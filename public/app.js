@@ -247,8 +247,10 @@ function scanHistory(){
 /* ================= 週の目標 ================= */
 const weekStart=s=>{const d=parse(s);const k=(d.getDay()+6)%7;d.setDate(d.getDate()-k);return iso(d)};
 function trainedDates(){return Object.keys(S.days).filter(d=>S.days[d].some(e=>e.sets.length)).sort()}
+// 足しただけの空のセットは、週の目標に数えない
+const filledSet=s=>s.r>0||s.w>0||s.t>0||s.d>0;
 function weekInfo(){
-  const goal=S.settings.goal||3,cnt={};trainedDates().forEach(d=>{const w=weekStart(d);cnt[w]=(cnt[w]||0)+1});
+  const goal=S.settings.goal||3,cnt={};trainedDates().filter(d=>S.days[d].some(e=>e.sets.some(filledSet))).forEach(d=>{const w=weekStart(d);cnt[w]=(cnt[w]||0)+1});
   const cur=weekStart(today()),now=cnt[cur]||0;
   let w=now>=goal?cur:shift(cur,-7),streak=0;
   while((cnt[w]||0)>=goal){streak++;w=shift(w,-7)}
@@ -291,9 +293,10 @@ function editor(e,i,j){
     <div class="ed-line"><label for="ed-w">${bwKind(e.name)==="assist"?((window.I18N&&I18N.lang==="en")?"Assist":"補助"):bw?"加重":"重量"}</label><input id="ed-w" data-f="ew" inputmode="decimal" value="${inW(s.w)}" placeholder="0"><span class="unit">kg</span>
       <span class="ed-note${bw&&!body&&bwKind(e.name)!=="reps"?" warn":""}">${!bw?"":bwKind(e.name)==="reps"?(!addRM(e.name)?"回数だけ記録します（RMは出しません）":s.w>0?"加重した重さでRMを出します":"加重すると、その重さでRMを出します"):!body?"体重が未入力です":bwKind(e.name)==="push"?`体重 ${wf(body)}kg の${Math.round(pushRate(e.name)*100)}% ＋ 加重 = ${wf(r2(bwLoad(e.name,body,s.w)))}kg`:bwKind(e.name)==="assist"?`体重 ${wf(body)}kg − 補助 ${wf(s.w||0)}kg = ${wf(r2(bwLoad(e.name,body,s.w)))}kg`:`体重 ${wf(body)}kg ＋ 加重 = ${wf(body+(s.w||0))}kg`}</span>${bw&&!body&&bwKind(e.name)!=="reps"?`<button class="btn sm" data-a="bwopen" style="border-color:var(--accent);color:var(--accent)">体重を入れる</button>`:""}</div>
     <div class="steps">${W_STEPS.map(v=>`<button class="m" data-a="wstep" data-v="-${v}" aria-label="${v}キロ減らす">−${v}</button>`).join("")}${W_STEPS.map(v=>`<button class="p" data-a="wstep" data-v="${v}" aria-label="${v}キロ増やす">＋${v}</button>`).join("")}</div>
-    <div class="ed-line"><label for="ed-r">回数</label><button class="btn" data-a="rstep" data-v="-1" aria-label="1回減らす">−1</button><input id="ed-r" data-f="er" inputmode="numeric" value="${s.r??""}" placeholder="-"><button class="btn" data-a="rstep" data-v="1" aria-label="1回増やす">＋1</button><span class="unit">回</span></div>
+    <div class="ed-line ed-reps"><label for="ed-r">回数</label><button class="btn" data-a="rstep" data-v="-1" aria-label="1回減らす">−1</button><input id="ed-r" data-f="er" inputmode="numeric" value="${s.r??""}" placeholder="-"><button class="btn" data-a="rstep" data-v="1" aria-label="1回増やす">＋1</button><span class="unit">回</span></div>
     <div class="reps">${R_CHIPS.map(v=>`<button data-a="rset" data-v="${v}" class="${s.r===v?"on":""}">${v}</button>`).join("")}</div>
-    <div class="row"><button class="toggle" data-a="assist" aria-pressed="${!!s.a}">補助あり</button><span class="muted" style="flex:1">補助ありは記録更新に数えません</span><button class="btn pri" data-a="done">完了</button></div>
+    <div class="row"><button class="toggle" data-a="assist" aria-pressed="${!!s.a}">補助あり</button><span class="muted" style="flex:1">補助ありは記録更新に数えません</span></div>
+    <button class="btn pri ed-done" data-a="done">完了</button>
   </div>`;
 }
 function cardioEditor(e,i,j){
@@ -306,7 +309,7 @@ function cardioEditor(e,i,j){
     ${isWalkRun(e.name)?(()=>{const k=kcalOf(e.name,s,S.date);return `<div class="ed-line"><label for="ed-i">傾斜</label><input id="ed-i" data-f="eincl" inputmode="decimal" value="${s.i??""}" placeholder="0"><span class="unit">%</span><span class="ed-note">${k&&k.v?`速度 ${fmt(r2(k.v))} km/h`:"マシンの傾斜。なければ空欄"}</span></div>
     <div class="steps">${I_STEPS.map(v=>`<button class="m" data-a="istep" data-v="-${v}" aria-label="傾斜を${v}減らす">−${v}</button>`).join("")}${I_STEPS.map(v=>`<button class="p" data-a="istep" data-v="${v}" aria-label="傾斜を${v}増やす">＋${v}</button>`).join("")}</div>
     <div class="kcalbox${k&&k.kcal!=null?"":" need"}">${k&&k.kcal!=null?`<span><b>約 ${fmt(k.kcal)}</b> kcal</span><small>消費カロリーの目安</small>`:`<small>${k?k.need:""}</small>`}</div>`})():""}
-    <div class="row" style="justify-content:flex-end"><button class="btn pri" data-a="done">完了</button></div>
+    <button class="btn pri ed-done" data-a="done">完了</button>
   </div>`;
 }
 function cardioRow(e,i,j,on){const s=e.sets[j],pc=pace(s),kc=kcalOf(e.name,s,S.date);
@@ -352,7 +355,9 @@ function monthBanner(){
   if(!ym||!trainedDates().some(x=>x.startsWith(ym)))return "";
   return `<div class="banner"><b>${Number(ym.slice(5))}月の振り返りカードができました</b><button class="btn sm" data-a="monthcard" data-v="${ym}">見る</button></div>`;
 }
-// 種目を足す: 先に部位を選び、その部位の種目を一覧から1タップで足す（最近使った順）
+// 定番の並び（PRESETS に書いた順）。一覧にない種目は後ろ
+const presetRank=(part,name)=>{const i=(PRESETS[part]||[]).findIndex(x=>(Array.isArray(x)?x[0]:x)===name);return i<0?999:i};
+// 種目を足す: 先に部位を選び、その部位の種目を一覧から1タップで足す（最近使った順 → 定番の順）
 function exPicker(list){
   const used=new Set(list.map(l=>l.name)),last={};
   Object.keys(S.days).forEach(d=>{S.days[d].forEach(e=>{if(e.sets.length&&(!last[e.name]||d>last[e.name]))last[e.name]=d})});
@@ -360,7 +365,7 @@ function exPicker(list){
   const chips=PARTS.filter(p=>cnt(p)).map(p=>`<button class="pchip${S.addPart===p?" on":""}" style="--pc:var(${PVAR[p]})" data-a="addpart" data-v="${p}" aria-pressed="${S.addPart===p}"><i class="dot"></i>${p}<small>${cnt(p)}</small></button>`).join("");
   let body=`<p class="muted" style="margin:8px 0 0">部位を選ぶと、その種目が出ます。</p>`;
   if(S.addPart){
-    const xs=S.ex.filter(e=>e.part===S.addPart).sort((a,b)=>(last[b.name]||"").localeCompare(last[a.name]||"")||a.name.localeCompare(b.name,"ja"));
+    const xs=S.ex.filter(e=>e.part===S.addPart).sort((a,b)=>(last[b.name]||"").localeCompare(last[a.name]||"")||presetRank(S.addPart,a.name)-presetRank(S.addPart,b.name)||a.name.localeCompare(b.name,"ja"));
     const ago=n=>{const d=last[n];if(!d)return"未記録";const k=Math.round((parse(today())-parse(d))/864e5);return k<=0?"今日":k+"日前"};
     body=`<div class="exgrid" role="list">${xs.map(e=>used.has(e.name)
       ?`<button class="exbtn done" disabled role="listitem"><b>${esc(e.name)}</b><small>✓ 追加済み</small></button>`
