@@ -498,4 +498,6 @@
   setTimeout(() => { try { if (PENDING && A.user && A.ready) handlePending() } catch (e) {} }, 3500);
   // ログインしていない人が招待リンクで来たら、ログインをうながす
   if (PENDING) setTimeout(() => { if (PENDING && !A.user) { toast("招待リンクから来ました。ログインすると、友達になれます"); S.tab = "menu"; S.menu = "data"; _render() } }, 3000);
+  // 「友達」タブは、最初の画面を描いたあとに足している。ここで描きなおして、ログインしていなくても最初から出す
+  render();
 })();
