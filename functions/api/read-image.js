@@ -12,6 +12,20 @@ function sniff(b) {
   if (b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return "image/webp";
   return null;
 }
+// 本文を max バイトまでだけ読む。超えたら null
+async function readLimited(request, max) {
+  if (!request.body) return new Uint8Array(0);
+  const reader = request.body.getReader();
+  const out = new Uint8Array(max);
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (n + value.length > max) { await reader.cancel().catch(() => {}); return null; }
+    out.set(value, n); n += value.length;
+  }
+  return out.subarray(0, n);
+}
 function toBase64(bytes) {
   let s = "";
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
@@ -38,9 +52,9 @@ export async function onRequestPost({ request, env }) {
   if (!user) return json({ error: "unauthorized" }, 401);
 
   if (Number(request.headers.get("content-length") || 0) > MAX_BYTES) return json({ error: "too_large" }, 413);
-  const buf = new Uint8Array(await request.arrayBuffer());
+  const buf = await readLimited(request, MAX_BYTES);   // 長さを偽って大きなデータを送られても、上限を超えたところで読むのをやめる
+  if (!buf) return json({ error: "too_large" }, 413);
   if (!buf.length) return json({ error: "empty" }, 400);
-  if (buf.length > MAX_BYTES) return json({ error: "too_large" }, 413);
   const type = sniff(buf);
   if (!type) return json({ error: "bad_image" }, 415);
 
