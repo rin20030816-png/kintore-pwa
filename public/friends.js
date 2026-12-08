@@ -113,7 +113,79 @@
   }
   function scheduleSync() { clearTimeout(syncTimer); syncTimer = setTimeout(() => syncPoints(false), 4000) }
   const _saveDay = window.saveDay;
-  window.saveDay = function (date) { _saveDay.apply(this, arguments); try { scheduleSync() } catch (e) {} };
+  window.saveDay = function (date) { _saveDay.apply(this, arguments); try { scheduleSync(); schedulePing(date) } catch (e) {} };
+
+  /* ---------- 友達の「ジムに行ったよ」通知 ----------
+     送る側：今日の記録に中身が入ったら、1日1回だけサーバーに知らせる（「見せる」がONのときだけ）。
+     受け取る側：この端末で通知をONにする。いまは自分だけ（PREVIEW）。全員に出すときは PUSH_ALL を true にする。 */
+  const PUSH_ALL = false, K_PUSH = "kt.push", K_PINGED = "kt.pinged";
+  const pushUI = () => PUSH_ALL || (typeof PREVIEW !== "undefined" && PREVIEW);
+  const PUSH_KEY = (window.APP_CONFIG && window.APP_CONFIG.PUSH_PUBLIC_KEY) || "";
+  const PUSH_OK = !!(PUSH_KEY && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window);
+  const lsGet = k => { try { return localStorage.getItem(k) } catch (e) { return null } };
+  const lsSet = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch (e) {} };
+
+  async function callNotify(body) {
+    const token = await accessToken(); if (!token) return null;
+    const r = await fetch("/api/notify-gym", { method: "POST", headers: { "Authorization": "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    return r.ok ? r.json() : null;
+  }
+  let pingTimer = null;
+  function schedulePing(date) {
+    if (date !== today() || !A.user) return;
+    clearTimeout(pingTimer); pingTimer = setTimeout(ping, 6000);
+  }
+  async function ping() {
+    const day = today(), key = A.user && A.user.id + " " + day;
+    if (!key || !FR.profile || !FR.profile.share || lsGet(K_PINGED) === key) return;
+    if (!(S.days[day] || []).some(e => e.sets.some(filledSet))) return;
+    try { if (await callNotify({ day })) lsSet(K_PINGED, key) } catch (e) { /* つながらないときは、次の入力のときに送る */ }
+  }
+
+  const keyBytes = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+  const pushOn = () => PUSH_OK && Notification.permission === "granted" && !!A.user && lsGet(K_PUSH) === A.user.id;
+  async function saveSub(sub) {
+    const j = sub.toJSON();
+    const r = await SB.rpc("save_push_sub", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_lang: window.I18N && I18N.lang === "en" ? "en" : "ja" });
+    if (r.error) throw r.error;
+  }
+  async function pushEnable() {
+    if (FR.pushBusy) return; FR.pushBusy = true;
+    try {
+      const perm = await Notification.requestPermission();   // 端末の「許可しますか？」。押した直後でないと出ない
+      if (perm === "granted") {
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(PUSH_KEY) });
+        await saveSub(sub); lsSet(K_PUSH, A.user.id); toast("通知をONにしました");
+      } else toast("通知が許可されませんでした");
+    } catch (e) { toast("通知をONにできませんでした。時間をおいて、もう一度お試しください。") }
+    FR.pushBusy = false; render();
+  }
+  async function pushDisable(quiet) {
+    if (!PUSH_OK || lsGet(K_PUSH) === null) return;
+    lsSet(K_PUSH, null);
+    try {
+      const reg = await navigator.serviceWorker.getRegistration(), sub = reg && await reg.pushManager.getSubscription();
+      if (sub) { await SB.rpc("remove_push_sub", { p_endpoint: sub.endpoint }); await sub.unsubscribe() }
+    } catch (e) {}
+    if (!quiet) { toast("通知をOFFにしました"); render() }
+  }
+  window.pushOff = () => pushDisable(true);   // ログアウトのときに呼ぶ（次に使う人の端末に、通知が届かないように）
+
+  function pushHTML() {
+    if (!pushUI() || !PUSH_KEY) return "";
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    let body;
+    if (!PUSH_OK) body = `<p class="fr-note">${ios ? "iPhoneは、ホーム画面に追加したアプリから開くと、通知をONにできます。" : "このブラウザは、通知に対応していません。"}</p>`;
+    else if (Notification.permission === "denied") body = `<p class="fr-note">通知がブロックされています。端末かブラウザの設定で、このアプリの通知を許可してください。</p>`;
+    else {
+      const on = pushOn();
+      body = `<div class="fr-row"><span class="fr-tog"><button data-fr="push" data-v="${on ? "off" : "on"}" aria-pressed="${on}" aria-label="友達の通知"></button><span>通知：${on ? "ON" : "OFF"}</span></span>${on ? `<button class="btn sm" data-fr="push-test" style="margin-left:auto">試しに鳴らす</button>` : ""}</div>
+        <p class="fr-note">友達が、その日はじめて記録を付けると、この端末に通知が届きます（おたがいに「友達に見せる」がONのとき）。音は、端末の通知の設定のとおりです。</p>`;
+    }
+    return `<div class="card"><h2>友達がジムに行ったら通知</h2>${body}</div>`;
+  }
+  navigator.serviceWorker && navigator.serviceWorker.addEventListener("message", e => { if (e.data && e.data.type === "open-friends") { S.tab = "friends"; FR.loaded = false; render() } });
 
   /* ---------- データの読み込み ---------- */
   const rangeFrom = () => { const t = today(); const ms = t.slice(0, 7) + "-01", w = addD(t, -13); return ms < w ? ms : w };
@@ -343,7 +415,7 @@
     if (!FR.profile) return `<div class="card"><h2>友達</h2><p class="muted" style="margin-top:0">はじめに、友達に表示される名前を決めてください（12文字まで）。メールアドレスは、友達には見えません。</p>
       <div class="fr-name"><input id="fr-name" maxlength="12" placeholder="表示名" aria-label="表示名"><button class="btn grad" data-fr="makename">決める</button></div>${FR.msg ? `<p class="msg">${esc(FR.msg)}</p>` : ""}</div>`;
     const top = `<div class="fr-row" style="margin-bottom:10px"><b style="flex:1;font-size:16px">友達</b><button class="btn sm" data-fr="reload">更新</button></div>${FR.msg ? `<p class="msg">${esc(FR.msg)}</p>` : ""}${FR.profile.share ? "" : `<div class="banner" style="margin-bottom:12px"><b>「友達に見せる」がOFFです。ONにすると、友達の記録も見られます（おたがいさま）。</b><button class="btn sm" data-fr="share" data-v="on">ONにする</button></div>`}`;
-    return top + requestsHTML() + addHTML() + rankHTML() + calHTML() + manageHTML();
+    return top + requestsHTML() + addHTML() + pushHTML() + rankHTML() + calHTML() + manageHTML();
   }
 
   /* ---------- 操作 ---------- */
@@ -410,6 +482,11 @@
       } else shareLink(v);
     }
     else if (a === "invite") doInvite();
+    else if (a === "push") { if (v === "on") pushEnable(); else pushDisable() }
+    else if (a === "push-test") {
+      let r = null; try { r = await callNotify({ test: true }) } catch (e) {}
+      toast(r && r.sent ? "テストの通知を送りました" : "送れませんでした。通知をいったんOFFにして、もう一度ONにしてください。");
+    }
     else if (a === "code-find") findCode();
     else if (a === "code-reset") { if (await askChoice("コードを作り直す", "今のコードとQRは使えなくなり、まだ承認していない申請も消えます。作り直しますか？", [{ label: "作り直す", value: true, pri: true }, { label: "やめる", value: false }])) rpcDo("reset_friend_code", {}, "新しいコードにしました") }
     else if (a === "req-ok" || a === "req-no") {
@@ -489,6 +566,10 @@
     try {
       const r = await SB.from("profiles").select("display_name,share").eq("user_id", A.user.id).maybeSingle();
       if (!r.error) { FR.profile = r.data || null; if (FR.profile && FR.profile.share) syncPoints(false) }
+      if (pushOn()) {   // 端末の宛先は、ときどき変わるので、開くたびに送りなおす
+        const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+        if (sub) await saveSub(sub); else lsSet(K_PUSH, null);
+      }
     } catch (e) { profChecked = null }
   }
   const _render = window.render;
@@ -500,6 +581,7 @@
   // ログインしていない人が招待リンクで来たら、ログインをうながす
   if (PENDING && CODE_ALL) setTimeout(() => { if (PENDING && !A.user) { PENDING = null; try { localStorage.removeItem(K_INV) } catch (e) {} toast("招待リンクは、使えなくなりました。相手のQRか8けたのコードで、申請してください") } }, 3000);
   else if (PENDING) setTimeout(() => { if (PENDING && !A.user) { toast("招待リンクから来ました。ログインすると、友達になれます"); S.tab = "menu"; S.menu = "data"; _render() } }, 3000);
+  if (location.hash === "#friends") { S.tab = "friends"; try { history.replaceState(null, "", "/") } catch (e) {} }   // 通知から開いたとき
   // 「友達」タブは、最初の画面を描いたあとに足している。ここで描きなおして、ログインしていなくても最初から出す
   render();
 })();

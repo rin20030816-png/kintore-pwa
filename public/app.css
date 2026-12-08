@@ -354,6 +354,7 @@ th.r{text-align:right}
 .kcalbox small{font-size:11px;color:var(--muted);font-weight:700;line-height:1.5}
 .kcalbox.need{background:var(--bg);border-left-color:var(--line)}
 
-html[lang="en"] #new-ex,html[lang="en"] #add-new{min-width:150px}
+/* 新しい種目名の欄は、いつも1行ぜんぶ使う（打っている文字が見えるように。16px以上なので、iPhoneで勝手に拡大もしない） */
+.field.newname{flex:1 0 100%;width:100%;font-size:18px;padding:13px 12px}
 .unit-lb .tiles .tile b{font-size:19px}
 .unit-lb .tiles .tile.t1 b{font-size:17px}

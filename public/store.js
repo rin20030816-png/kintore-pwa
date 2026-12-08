@@ -283,6 +283,7 @@ async function doSignOut(){
     if(c!=="yes")return;
   }
   unsubscribeRealtime();
+  if(window.pushOff)await Promise.race([window.pushOff(),new Promise(r=>setTimeout(r,3000))]);   // この端末の通知をやめる
   await dropSession();
   A.user=null;A.ready=false;A.starting=false;A.quota=null;wipeLocal();setStatus();render();toast("ログアウトしました");
 }

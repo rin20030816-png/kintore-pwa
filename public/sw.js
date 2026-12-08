@@ -3,7 +3,7 @@
    方針: 自分のサイトのファイルは「まずネット、遅い・つながらないときだけ保存分」。
          → 更新した版が必ず届く。オフラインでも開く。
    /api と Supabase（ログイン・同期）は一切さわらない。 */
-const CACHE = "kintore-shell-v25";
+const CACHE = "kintore-shell-v26";
 const FONTS = "kintore-fonts-v1";
 const SHELL = ["/", "/app.css", "/i18n.js", "/app.js", "/store.js", "/mascot.js", "/points.js", "/pet.js", "/friends.js", "/news.js", "/config.js", "/vendor/supabase.js",
   "/mascot/bolt_jump.webp", "/mascot/bolt_think.webp", "/mascot/bolt_tired.webp",
@@ -51,6 +51,23 @@ async function cacheFirst(req) {
     return res;
   } catch (e) { return Response.error() }
 }
+
+// 友達の「ジムに行ったよ」通知
+self.addEventListener("push", e => {
+  let m = {};
+  try { m = e.data ? e.data.json() : {} } catch (err) {}
+  e.waitUntil(self.registration.showNotification(String(m.title || "筋トレは力なり"), {
+    body: String(m.body || ""), tag: String(m.tag || "gym"), icon: "/icons/icon-192.png", badge: "/icons/favicon-32.png"
+  }));
+});
+self.addEventListener("notificationclick", e => {   // 通知を押したら、友達の画面を開く
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
+    const c = list[0];
+    if (c) { c.postMessage({ type: "open-friends" }); return c.focus() }
+    return self.clients.openWindow("/#friends");
+  }));
+});
 
 self.addEventListener("fetch", e => {
   const req = e.request;

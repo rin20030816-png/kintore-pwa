@@ -382,7 +382,7 @@ function vLog(){
   const guide=firstTime?`<div class="card guide" style="border-left:4px solid var(--accent)"><h2>はじめての方へ：3ステップで記録</h2>
     <ol><li><b>部位をえらぶ</b>（胸・背中・脚…）</li><li><b>種目をタップ</b>（ベンチプレスなど）</li><li><b>重さと回数を入れて</b>「完了」</li></ol>
     <p class="muted" style="margin:0">↓ 下の「種目を足す」から始めます。</p></div>`:"";
-  const newEx=`<div class="row" style="margin-top:12px"><input class="field" id="add-new" placeholder="新しい種目名" style="flex:1" aria-label="新しい種目名">
+  const newEx=`<div class="row" style="margin-top:12px"><input class="field newname" id="add-new" placeholder="新しい種目名" aria-label="新しい種目名">
     <select class="field" id="add-part" aria-label="部位"><option value="">部位は自動</option>${PARTS.map(p=>`<option>${p}</option>`).join("")}</select>
     <label class="muted"><input type="checkbox" id="add-bw"> 自重</label>
     <button class="btn" data-a="addnew">登録して追加</button></div>`;
@@ -546,7 +546,7 @@ function vEx(){
       <select class="field" data-f="part" data-i="${i}" aria-label="${esc(e.name)}の部位">${PARTS.map(q=>`<option${q===e.part?" selected":""}>${q}</option>`).join("")}</select>
       <button class="x" data-a="rmex" data-i="${i}" aria-label="${esc(e.name)}を一覧から消す">×</button></div>`}).join("")}).join("");
   return `<div class="card"><h2>種目一覧　${S.ex.length}種目・上限なし</h2>
-    <div class="row"><input class="field" id="new-ex" placeholder="新しい種目名" style="flex:1" aria-label="新しい種目名">
+    <div class="row"><input class="field newname" id="new-ex" placeholder="新しい種目名" aria-label="新しい種目名">
     <select class="field" id="new-part" aria-label="部位"><option value="">部位は自動</option>${PARTS.map(p=>`<option>${p}</option>`).join("")}</select>
     <label class="muted"><input type="checkbox" id="new-bw"> 自重</label>
     <button class="btn pri" data-a="newex">登録</button></div>
