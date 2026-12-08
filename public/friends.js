@@ -362,7 +362,8 @@
         <div class="fr-name"><input id="fr-name" maxlength="12" value="${esc(p ? p.display_name : "")}" placeholder="表示名（12文字まで）" aria-label="表示名"><button class="btn" data-fr="savename">保存</button></div>
         <p class="fr-note">友達に表示される名前です。メールアドレスは、友達には見えません。</p>
         <div class="fr-row" style="margin-top:12px"><span class="fr-tog"><button data-fr="share" data-v="${p && p.share ? "off" : "on"}" aria-pressed="${!!(p && p.share)}" aria-label="友達に見せる"></button><span>友達に見せる：${p && p.share ? "ON" : "OFF"}</span></span></div>
-        <p class="fr-note">ONにすると、あなたの「行った日」と「ポイント」が、友達に見えます（種目・重さ・回数・体重は見えません）。<b>おたがいにONのときだけ</b>、友達の分も見られます。OFFにすると、送ったデータは消えます。</p>`);
+        <p class="fr-note">ONにすると、あなたの「行った日」と「ポイント」が、友達に見えます（種目・重さ・回数・体重は見えません）。<b>おたがいにONのときだけ</b>、友達の分も見られます。OFFにすると、送ったデータは消えます。</p>
+        <p class="fr-note">ONのあなたが、その日はじめて記録を付けると、通知をONにしている友達に「（表示名）さんがジムに行ったよ」と届きます。知らせたくないときは、OFFにしてください。</p>`);
     if (CODE_UI && !FR.codeMissing) return tail;   // 「友達を追加する」は、見つけやすいように画面の上に出す（addHTML）
     return sec("inv", "友達を招待する", "リンクを作って送る", `
         <p class="fr-note" style="margin:0 0 8px">リンクは、2種類から選べます。<br><b>1人用</b>：1人だけ使えて、7日で切れます。1人の友達につき、1本ずつ作ります。<br><b>グループ用</b>：5人まで使えて、3日で切れます。LINEのグループなどに、1本送れます（同時に2本まで）。<br>使い終わったリンクは、自動で一覧から消えます。</p>
@@ -414,7 +415,7 @@
     }
     if (!FR.profile) return `<div class="card"><h2>友達</h2><p class="muted" style="margin-top:0">はじめに、友達に表示される名前を決めてください（12文字まで）。メールアドレスは、友達には見えません。</p>
       <div class="fr-name"><input id="fr-name" maxlength="12" placeholder="表示名" aria-label="表示名"><button class="btn grad" data-fr="makename">決める</button></div>${FR.msg ? `<p class="msg">${esc(FR.msg)}</p>` : ""}</div>`;
-    const top = `<div class="fr-row" style="margin-bottom:10px"><b style="flex:1;font-size:16px">友達</b><button class="btn sm" data-fr="reload">更新</button></div>${FR.msg ? `<p class="msg">${esc(FR.msg)}</p>` : ""}${FR.profile.share ? "" : `<div class="banner" style="margin-bottom:12px"><b>「友達に見せる」がOFFです。ONにすると、友達の記録も見られます（おたがいさま）。</b><button class="btn sm" data-fr="share" data-v="on">ONにする</button></div>`}`;
+    const top = `<div class="fr-row" style="margin-bottom:10px"><b style="flex:1;font-size:16px">友達</b><button class="btn sm" data-fr="reload">更新</button></div>${FR.msg ? `<p class="msg">${esc(FR.msg)}</p>` : ""}${FR.profile.share ? "" : `<div class="banner" style="margin-bottom:12px"><b>「友達に見せる」がOFFです。ONにすると、友達の記録も見られます（おたがいさま）。<small style="display:block;font-weight:400;margin-top:4px">ONにすると、記録を付けたことが、友達に通知されることがあります。</small></b><button class="btn sm" data-fr="share" data-v="on">ONにする</button></div>`}`;
     return top + requestsHTML() + addHTML() + pushHTML() + rankHTML() + calHTML() + manageHTML();
   }
 

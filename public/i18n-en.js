@@ -511,6 +511,8 @@ const DICT = {
   "友達が、その日はじめて記録を付けると、この端末に通知が届きます（おたがいに「友達に見せる」がONのとき）。音は、端末の通知の設定のとおりです。": "You'll get a notification on this device when a friend logs their first set of the day (when you both have “Share with friends” ON). The sound follows your device's notification settings.",
   "iPhoneは、ホーム画面に追加したアプリから開くと、通知をONにできます。": "On iPhone, add the app to your Home Screen and open it from there to turn notifications on.",
   "このブラウザは、通知に対応していません。": "This browser doesn't support notifications.",
+  "ONのあなたが、その日はじめて記録を付けると、通知をONにしている友達に「（表示名）さんがジムに行ったよ」と届きます。知らせたくないときは、OFFにしてください。": "While this is ON, when you log your first set of the day, friends who turned notifications on are told that (your display name) just worked out. Turn it OFF if you don't want them to know.",
+  "ONにすると、記録を付けたことが、友達に通知されることがあります。": "When it's ON, friends may be notified that you logged a workout.",
   "通知がブロックされています。端末かブラウザの設定で、このアプリの通知を許可してください。": "Notifications are blocked. Allow them for this app in your device or browser settings.",
   "通知をONにしました": "Notifications are on",
   "通知をOFFにしました": "Notifications are off",
