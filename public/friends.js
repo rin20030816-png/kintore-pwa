@@ -484,8 +484,8 @@
     else if (a === "invite") doInvite();
     else if (a === "push") { if (v === "on") pushEnable(); else pushDisable() }
     else if (a === "push-test") {
-      let r = null; try { r = await callNotify({ test: true }) } catch (e) {}
-      toast(r && r.sent ? "テストの通知を送りました" : "送れませんでした。通知をいったんOFFにして、もう一度ONにしてください。");
+      let r = null; try { r = await callNotify({ test: true, day: today() }) } catch (e) {}
+      toast(!(r && r.sent) ? "送れませんでした。通知をいったんOFFにして、もう一度ONにしてください。" : r.friends ? "今日行った友達の通知を、見本で送りました" : "今日記録した友達がまだいないので、テストの通知を送りました");
     }
     else if (a === "code-find") findCode();
     else if (a === "code-reset") { if (await askChoice("コードを作り直す", "今のコードとQRは使えなくなり、まだ承認していない申請も消えます。作り直しますか？", [{ label: "作り直す", value: true, pri: true }, { label: "やめる", value: false }])) rpcDo("reset_friend_code", {}, "新しいコードにしました") }
