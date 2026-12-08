@@ -39,13 +39,18 @@ export async function onRequestPost({ request, env }) {
   const targets = await r.json().catch(() => null);
   if (!Array.isArray(targets)) return json({ error: "server" }, 502);
 
-  // テスト：今日記録した友達がいれば、本番と同じ文の見本を自分の端末に出す（3人まで）。
+  // テスト：今日記録した友達がいれば（いなければ昨日の分で）、本番と同じ文の見本を自分の端末に出す（3人まで）。
   // だれの名前を見てよいかは、友達タブと同じ friends_activity が決める
   let names = [];
-  if (test && day) {
-    const a = await rpc(c, user, "friends_activity", { p_from: day, p_to: day }).catch(() => null);
+  const dayMs = test && day ? Date.parse(day + "T00:00:00Z") : NaN;
+  if (dayMs) {
+    const prev = new Date(dayMs - 86400000).toISOString().slice(0, 10);
+    const a = await rpc(c, user, "friends_activity", { p_from: prev, p_to: day }).catch(() => null);
     const rows = a && a.ok ? await a.json().catch(() => null) : null;
-    if (Array.isArray(rows)) names = rows.filter(x => x.user_id !== user.id && x.trained).slice(0, 3).map(x => x.display_name || "");
+    if (Array.isArray(rows)) {
+      const friends = rows.filter(x => x.user_id !== user.id && x.trained), todays = friends.filter(x => x.day === day);
+      names = (todays.length ? todays : friends).slice(0, 3).map(x => x.display_name || "");
+    }
   }
   const messages = t => names.length ? names.map(n => message(t, n, false)) : [message(t, t.sender_name, test)];
 
