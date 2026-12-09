@@ -117,8 +117,8 @@
 
   /* ---------- 友達の「ジムに行ったよ」通知 ----------
      送る側：今日の記録に中身が入ったら、1日1回だけサーバーに知らせる（「見せる」がONのときだけ）。
-     受け取る側：この端末で通知をONにする。いまは自分だけ（PREVIEW）。全員に出すときは PUSH_ALL を true にする。 */
-  const PUSH_ALL = false, K_PUSH = "kt.push", K_PINGED = "kt.pinged";
+     受け取る側：この端末で通知をONにする。2026-12-09 全員に公開。自分だけに戻すときは PUSH_ALL を false にする。 */
+  const PUSH_ALL = true, K_PUSH = "kt.push", K_PINGED = "kt.pinged";
   const pushUI = () => PUSH_ALL || (typeof PREVIEW !== "undefined" && PREVIEW);
   const PUSH_KEY = (window.APP_CONFIG && window.APP_CONFIG.PUSH_PUBLIC_KEY) || "";
   const PUSH_OK = !!(PUSH_KEY && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window);
