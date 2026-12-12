@@ -567,11 +567,98 @@
     try {
       const r = await SB.from("profiles").select("display_name,share").eq("user_id", A.user.id).maybeSingle();
       if (!r.error) { FR.profile = r.data || null; if (FR.profile && FR.profile.share) syncPoints(false) }
+      setTimeout(pnewsStart, 1200);
       if (pushOn()) {   // 端末の宛先は、ときどき変わるので、開くたびに送りなおす
         const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
         if (sub) await saveSub(sub); else lsSet(K_PUSH, null);
       }
     } catch (e) { profChecked = null }
+  }
+
+  /* ---------- 通知のすすめ（開いたときに、端末ごとに1回だけ） ----------
+     通知は、本人がボタンを押して「許可」しないと届かない。そこで、友達が1人以上いるログイン中の人に、1回だけ案内を出す。
+     ・「通知をONにする」を押したときに、端末の許可の画面が出る（開いた直後には出さない）。
+     ・iPhoneでホーム画面に追加していない人には、追加のしかた。自分の「友達に見せる」がOFFの人には、設定へ行くボタン（勝手にONにはしない）。
+     ・見たかどうかは、この端末だけに覚える（localStorage "kt.pushnews"）。?pushnews=1 で、もう一度出せる。
+     ・2026-12-12 全員に公開。自分だけに戻すときは PNEWS_ALL を false にする。 */
+  const PNEWS_ALL = true, K_PNEWS = "kt.pushnews";
+  const pnewsForce = /[?&]pushnews=1(?:&|$)/.test(location.search);
+  if (pnewsForce) { try { const u = new URL(location.href); u.searchParams.delete("pushnews"); history.replaceState(null, "", u.pathname + u.search + u.hash) } catch (e) {} }
+  let pnewsStarted = false;
+  const pnewsCSS = `
+  #pnews{position:fixed;inset:0;z-index:90;overflow:auto;background:#ff4b1f;color:#0e0e10;display:flex;text-align:center;
+    padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px)}
+  #pnews .in{margin:auto;width:100%;max-width:420px;display:flex;flex-direction:column;align-items:center}
+  #pnews h2{font-size:min(7.1vw,28px);font-weight:900;font-style:italic;margin:0 0 16px;color:#0e0e10;line-height:1.35;width:100%;text-wrap:wrap;letter-spacing:0;word-break:keep-all}
+  #pnews .ntf{width:100%;background:#0e0e10;color:#fff;border-radius:18px;padding:12px 14px;display:flex;gap:11px;align-items:center;text-align:left;position:relative;box-shadow:5px 5px 0 rgba(0,0,0,.25)}
+  #pnews .ntf img{width:40px;height:40px;border-radius:9px;flex:none}
+  #pnews .ntf b{display:block;font-size:12px;font-weight:700;color:#bbb}
+  #pnews .ntf span{display:block;font-size:min(4.4vw,17px);font-weight:900;line-height:1.4}
+  #pnews .ntf i{position:absolute;right:12px;top:9px;font:700 11px/1 var(--f-body,sans-serif);font-style:normal;color:#ff4b1f}
+  #pnews .pnr{display:flex;flex-wrap:nowrap;align-items:center;gap:10px;width:100%;margin-top:18px;font-size:min(3.9vw,15px);font-weight:900;line-height:1.7;text-align:left}
+  #pnews .pnr>div{min-width:0;flex:1;word-break:keep-all;overflow-wrap:anywhere}
+  #pnews .pnr img{width:78px;height:92px;object-fit:contain;flex:none}
+  #pnews .pnr span{display:block;margin-bottom:6px}
+  #pnews .pnr span:last-child{margin-bottom:0}
+  #pnews .pnr .safe{background:#0e0e10;color:#fff;padding:6px 10px;transform:skewX(-6deg)}
+  #pnews button{margin-top:18px;width:100%;border:0;border-radius:14px;background:#0e0e10;color:#fff;font:900 19px/1 var(--f-body,sans-serif);padding:18px}
+  #pnews button.sub{margin-top:8px;background:transparent;color:#0e0e10;font-size:15px;padding:12px;text-decoration:underline}
+  #pnews p{font-size:13px;font-weight:700;margin:12px 0 0;color:#0e0e10;line-height:1.6}`;
+  function pnewsBusy() {
+    if (!A.user || !A.ready) return true;
+    if (/[?&](code|invite)=/.test(location.search) || UCODE || PENDING) return true;
+    const c = document.getElementById("cele"); if (c && c.classList.contains("show")) return true;
+    const sh = document.getElementById("sheet"); if (sh && getComputedStyle(sh).display !== "none") return true;
+    return !!(document.getElementById("news") || document.getElementById("dlg") || document.getElementById("pet-ov") || document.getElementById("pet-ob") || S.sel);
+  }
+  function pnewsStart() {
+    if (pnewsStarted || !A.user) return;
+    if (!pnewsForce && !(PNEWS_ALL || (typeof PREVIEW !== "undefined" && PREVIEW))) return;
+    if (!PUSH_KEY || !pushUI()) return;
+    if (!pnewsForce && lsGet(K_PNEWS) === A.user.id) return;
+    pnewsStarted = true;
+    (async () => {
+      let fr = [];
+      try { const r = await SB.rpc("list_friends"); if (r.error) throw r.error; fr = r.data || [] } catch (e) { return }
+      if (!fr.length) return;   // 友達がいない人には出さない（友達ができたあとの、次に開いたときに出る）
+      const name = ((fr.find(f => f.display_name) || {}).display_name) || "";
+      for (let i = 0; i < 60 && pnewsBusy(); i++) await new Promise(r => setTimeout(r, 800));
+      if (pnewsBusy() || !A.user) return;
+      const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+      let mode = "on";
+      if (!PUSH_OK) { if (!ios || standalone) return; mode = "ios" }
+      else if (Notification.permission === "denied" || pushOn()) return;
+      else if (!FR.profile || !FR.profile.share) mode = "share";
+      pnewsShow(mode, name);
+    })();
+  }
+  function pnewsShow(mode, name) {
+    const st = document.createElement("style"); st.textContent = pnewsCSS; document.head.appendChild(st);
+    const el = document.createElement("div");
+    el.id = "pnews"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "通知のお知らせ");
+    const en = !!(window.I18N && I18N.lang === "en"), who = esc(name || (en ? "A friend" : "友達"));
+    const lines = mode === "ios"
+      ? `<span>iPhoneは、ホーム画面に追加したアプリから開くと、通知をONにできます。</span><span class="safe">Safariの共有ボタンから「ホーム画面に追加」。そのアプリを開いて、もう一度ログインしてください。</span>`
+      : `<span>友達が、その日はじめて記録を付けると、スマホに届きます。</span><span class="safe">届くのは「行った」ことだけ。種目・重さ・回数は、送られません。</span>`;
+    const note = mode === "share" ? "いまは「友達に見せる」がOFFなので、通知は届きません。ONにすると届くようになります（あなたが記録したときも、友達に通知されます）。" : "おたがいに「友達に見せる」がONのときだけ。いつでもOFFにできます。";
+    const main = mode === "on" ? "通知をONにする" : mode === "share" ? "友達の画面で設定する" : "わかった";
+    el.innerHTML = `<div class="in">
+      <h2>友達がジムに行ったら、通知。</h2>
+      <div class="ntf"><img src="/icons/icon-192.png" alt=""><div><b>${en ? "Kintore" : "筋トレは力なり"}</b><span>${who}さんがジムに行ったよ 💪</span></div><i>通知の例</i></div>
+      <div class="pnr"><img src="/chars/goro_2.webp?v=3d1" alt=""><div>${lines}</div></div>
+      <button type="button" data-k="main">${main}</button>
+      ${mode === "ios" ? "" : '<button type="button" class="sub" data-k="later">あとで</button>'}
+      <p>${note}</p></div>`;
+    document.body.appendChild(el);
+    const close = () => { el.remove(); st.remove() };
+    el.querySelector('[data-k="main"]').addEventListener("click", () => {
+      close();
+      if (mode === "on") pushEnable();                                  // 押した直後なので、端末の許可の画面が出る
+      else if (mode === "share") { S.tab = "friends"; FR.loaded = false; render() }
+    });
+    const later = el.querySelector('[data-k="later"]'); if (later) later.addEventListener("click", close);
+    el.querySelector('[data-k="main"]').focus({ preventScroll: true });
+    if (!pnewsForce) lsSet(K_PNEWS, A.user.id);
   }
   const _render = window.render;
   window.render = function () {

@@ -31,7 +31,7 @@
     if (/[?&](code|invite)=/.test(location.search)) return true;                 // ログインの戻り・招待の途中
     const c = document.getElementById("cele"); if (c && c.classList.contains("show")) return true;
     const sh = document.getElementById("sheet"); if (sh && getComputedStyle(sh).display !== "none") return true;
-    return !!(document.getElementById("dlg") || document.getElementById("pet-ov") || document.getElementById("pet-ob") || S.sel);
+    return !!(document.getElementById("pnews") || document.getElementById("dlg") || document.getElementById("pet-ov") || document.getElementById("pet-ob") || S.sel);
   };
 
   function show() {
