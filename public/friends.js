@@ -406,6 +406,7 @@
   }
 
   function vFriends() {
+    if (!A.user && A.pending) return `<p class="empty">読み込み中…</p>`;
     if (!A.user) return `<div class="card"><h2>友達</h2><p class="muted">友達機能は、ログインすると使えます。ログインすると、友達と「行った日」や「ポイント」を見せ合えます。</p><button class="btn grad" data-a="gomenu" data-v="data" style="width:100%;padding:12px">ログインする</button></div>`;
     if (FR.uid !== A.user.id) { FR.uid = A.user.id; FR.loaded = false; FR.profile = null; FR.friends = []; FR.blocks = []; FR.act = []; FR.invites = []; FR.code = null; FR.requests = []; FR.codeDraft = ""; FR.msg = "" }   // 別のアカウントのデータは、持ち越さない
     if (!FR.loaded) {
@@ -557,7 +558,7 @@
     handling = false;
   }
   // ログインしていない人がQRから来たら、ログインをうながす
-  if (UCODE) setTimeout(() => { if (UCODE && !A.user) { toast("友達のコードから来ました。ログインすると、申請できます"); S.tab = "menu"; S.menu = "data"; render() } }, 3000);
+  if (UCODE) setTimeout(() => { if (UCODE && !A.user && !A.pending) { toast("友達のコードから来ました。ログインすると、申請できます"); S.tab = "menu"; S.menu = "data"; render() } }, 3000);
   setTimeout(() => { try { if (UCODE && A.user && A.ready) handleCode() } catch (e) {} }, 3500);
 
   // ログインが落ち着いたら、プロフィールを確かめて（「見せる」がONなら）ポイントを送る
@@ -668,7 +669,7 @@
   setTimeout(() => { try { if (PENDING && A.user && A.ready) handlePending() } catch (e) {} }, 3500);
   // ログインしていない人が招待リンクで来たら、ログインをうながす
   if (PENDING && CODE_ALL) setTimeout(() => { if (PENDING && !A.user) { PENDING = null; try { localStorage.removeItem(K_INV) } catch (e) {} toast("招待リンクは、使えなくなりました。相手のQRか8けたのコードで、申請してください") } }, 3000);
-  else if (PENDING) setTimeout(() => { if (PENDING && !A.user) { toast("招待リンクから来ました。ログインすると、友達になれます"); S.tab = "menu"; S.menu = "data"; _render() } }, 3000);
+  else if (PENDING) setTimeout(() => { if (PENDING && !A.user && !A.pending) { toast("招待リンクから来ました。ログインすると、友達になれます"); S.tab = "menu"; S.menu = "data"; _render() } }, 3000);
   if (location.hash === "#friends") { S.tab = "friends"; try { history.replaceState(null, "", "/") } catch (e) {} }   // 通知から開いたとき
   // 「友達」タブは、最初の画面を描いたあとに足している。ここで描きなおして、ログインしていなくても最初から出す
   render();

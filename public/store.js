@@ -10,11 +10,19 @@ const CLOUD_OK=!!(CFG.SUPABASE_URL&&CFG.SUPABASE_ANON_KEY&&window.supabase);
 const SB=CLOUD_OK?window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY,
   {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:"pkce"}}):null;
 const K_OWNER="tsumitore.owner",K_DIRTY="tsumitore.dirty.v1",K_HINT="tsumitore.hint";
-const A={user:null,ready:false,starting:false,step:"email",email:"",msg:"",delMsg:"",busy:false,quota:null};
+const A={user:null,pending:null,ready:false,starting:false,step:"email",email:"",msg:"",delMsg:"",busy:false,quota:null};
 
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}};
+
+// 端末に残っているログインの持ち主。Supabaseが確かめ終わるまでの数秒、画面を「ログイン中」で出すためだけに使う。
+// A.user はここでは入れない（確かめる前に記録を読み書きしないように）
+function storedUser(){
+  try{const v=JSON.parse(localStorage.getItem(SB.auth.storageKey)||"null");
+    return v&&v.refresh_token&&v.user&&v.user.id?{id:v.user.id,email:String(v.user.email||"")}:null}catch(e){return null}
+}
+if(SB)A.pending=storedUser();
 
 /* ---------- 入力のお掃除（バックアップ・クラウド・端末から読むデータは必ず通す） ---------- */
 const DATE_RE=/^\d{4}-\d{2}-\d{2}$/;
@@ -105,7 +113,7 @@ function setStatus(){
     else if(DIRTY.size)t="同期待ち "+DIRTY.size;
     else if(A.ready){t="✓ 自動保存中";cls+=" ok"}
     else t="接続中";
-  }
+  }else if(!A.user&&A.pending)t=navigator.onLine?"接続中":"オフライン";
   el.textContent=t;el.className=cls;
 }
 
@@ -313,6 +321,11 @@ async function fetchQuota(){
 /* ---------- 画面（メニュー→バックアップ に置くカード） ---------- */
 function vAccount(){
   if(!CLOUD_OK)return `<div class="card"><h2>アカウント</h2><p class="muted" style="margin:0">ログイン機能はこの環境では設定されていません。記録はこの端末のブラウザだけに保存されます。</p></div>`;
+  if(!A.user&&A.pending){
+    return `<div class="card" style="border-left:4px solid var(--ok)"><h2>ログイン中</h2>
+      <p style="margin:0 0 6px;overflow-wrap:anywhere">${esc(A.pending.email)}</p>
+      <p class="muted" style="margin:0">接続中</p></div>`;
+  }
   if(A.user){
     return `<div class="card" style="border-left:4px solid var(--ok)"><h2>ログイン中</h2>
       <p style="margin:0 0 6px;overflow-wrap:anywhere">${esc(A.user.email||"")}</p>
@@ -335,6 +348,7 @@ function vAccount(){
     <p class="muted" style="margin:10px 0 0;font-size:12px">使う前に <a href="${window.I18N&&I18N.lang==="en"?"/privacy-en":"/privacy"}" style="color:var(--ink)">プライバシーポリシー</a> を読んでください。</p></div>`;
 }
 function vDelete(){
+  if(!A.user&&A.pending)return "";   // 誰の記録か確かめ終わるまで、削除のカードは出さない
   const on=!!A.user;
   return `<div class="card" style="border-left:4px solid var(--accent)"><h2>${on?"アカウントと記録をすべて消す":"この端末の記録をすべて消す"}</h2>
     <p class="muted">${on?"クラウドに保存された記録とアカウントを完全に削除します。元に戻せません。この端末の記録も消えます。必要なら先にバックアップを書き出してください。":"この端末に保存された記録をすべて消します。元に戻せません。必要なら先にバックアップを書き出してください。"}</p>
@@ -343,7 +357,7 @@ function vDelete(){
     ${A.delMsg?`<p class="msg" style="margin:8px 0 0">${esc(A.delMsg)}</p>`:""}</div>`;
 }
 function loginHint(){
-  if(!CLOUD_OK||A.user||lsGet(K_HINT)==="1"||!Object.keys(S.days).length)return "";
+  if(!CLOUD_OK||A.user||A.pending||lsGet(K_HINT)==="1"||!Object.keys(S.days).length)return "";
   return `<div class="banner"><b>ログインすると、別の端末でも同じ記録が見られます</b><button class="btn sm" data-a="gomenu" data-v="data">ログイン</button><button class="x" data-a="acct-hint" aria-label="閉じる">×</button></div>`;
 }
 
@@ -379,9 +393,12 @@ function initCloud(){
     // コールバックの中でSupabaseを呼ぶと詰まることがあるので、次のタイミングで処理する
     setTimeout(()=>{
       if(session&&session.user){
+        A.pending=null;
         if(!A.user||A.user.id!==session.user.id){A.starting=false;startCloud(session.user)}
         else{A.user=session.user;if(event==="SIGNED_IN"&&!A.ready&&!A.starting)startCloud(session.user)}
-      }else if(event==="SIGNED_OUT"&&A.user){unsubscribeRealtime();A.user=null;A.ready=false;A.starting=false;setStatus();render()}
+      }else if(event==="SIGNED_OUT"&&A.user){unsubscribeRealtime();A.user=null;A.pending=null;A.ready=false;A.starting=false;setStatus();render()}
+      // ログインが切れていた（端末の控えも消えた）ら、ログアウトの画面に戻す。通信できないだけなら控えは残るので、そのまま
+      else if(A.pending&&!storedUser()){A.pending=null;setStatus();render()}
     },0);
   });
 }

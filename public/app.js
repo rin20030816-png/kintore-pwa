@@ -574,7 +574,7 @@ function vGoal(){
   <div class="card"><h2>体重の記録</h2>${bwList.length?`<table><tbody>${bwList.map(d=>`<tr><td>${ymd(d)}</td><td class="r">${wf(S.bw[d])} kg</td><td style="width:2em"><button class="x" data-a="bwdel" data-v="${d}" aria-label="${ymd(d)}の体重を消す">×</button></td></tr>`).join("")}</tbody></table>`:`<p class="empty">記録画面の「体重」から入れられます。</p>`}</div>`;
 }
 function vData(){
-  const cloud=!!A.user;
+  const cloud=!!(A.user||A.pending);
   return vAccount()+`<div class="card"><h2>保存のしくみ</h2>
     <p>${cloud?"記録は入力したその場で端末に保存され、同時にあなたのアカウントへ自動保存されます。保存ボタンはありません。":"今はこの端末のブラウザだけに保存しています。ブラウザのデータを消すと記録も消えるので、ときどき書き出すか、ログインしてください。"}</p>
     <p class="muted" style="margin:0">${trainedDates().length}日分の記録、${S.ex.length}種目、体重${Object.keys(S.bw).length}件</p></div>
