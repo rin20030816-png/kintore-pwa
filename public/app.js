@@ -217,6 +217,27 @@ function bestBefore(name,date){let rm=0,mx=0,has=false;
   Object.keys(S.days).forEach(d=>{if(d>=date)return;S.days[d].forEach(e=>{if(e.name!==name)return;e.sets.forEach(s=>{const f=info(name,d,s);
     if(f.rm||f.mx){has=true}if(f.rmPR>rm)rm=f.rmPR;if(f.mx>mx)mx=f.mx})})});
   return{rm,mx,has}}
+// その日より前の「いちばん重いセット（実際に持った重さ）」「推定RMがいちばん高いセット」「いちばん回数の多いセット」
+function bestSets(name,date){let mx=null,rm=null,reps=null;
+  Object.keys(S.days).sort().forEach(d=>{if(d>=date)return;S.days[d].forEach(e=>{if(e.name!==name)return;e.sets.forEach(s=>{const f=info(name,d,s);
+    if(f.mx&&(!mx||f.mx>mx.v||(f.mx===mx.v&&s.r>mx.s.r)))mx={v:f.mx,s,d};
+    if(f.rmPR&&(!rm||f.rmPR>rm.v+1e-9))rm={v:f.rmPR,s,d};
+    if(s.r>0&&!s.a&&(!reps||s.r>reps.s.r))reps={s,d}})})});
+  return{mx,rm,reps}}
+// 記録画面の「自己ベスト」の欄。MAX＝実際に持った重さ、RM＝回数から計算した重さ
+function bestBox(name,date){const b=bestSets(name,date),kind=bwKind(name);
+  const box=(label,hint,value,unit,sub)=>`<span class="bbox"><span class="bhead"><i>${label}</i><u>${hint}</u></span><span><b>${value}</b><em>${unit}</em></span><small>${sub}</small></span>`;
+  let h="";
+  if(b.mx)h+=box("MAX",isBW(name)?"加重した重さ":"実際に持った重さ",wf(b.mx.v),"kg",`${b.mx.s.r}回・${md(b.mx.d)}`);
+  if(b.rm)h+=box("RM","回数から計算",wf(b.rm.v),"kg",`${setText(name,b.rm.s)}回・${md(b.rm.d)}`);
+  else if(b.reps&&(!b.mx||kind==="reps"))h+=box("最高","回数",b.reps.s.r,"回",md(b.reps.d));
+  return h?`<div class="bests"><span class="btitle">自己ベスト</span>${h}</div>`:""}
+// 前回の同じ番号のセットと、超えたかどうか（超えた＝推定RMが上。RMを出さない種目は、重さを落とさず回数が増えた、など）
+function lastSet(e,j,pv,date){const q=pv&&pv.e.sets[j];if(!q||q.r==null)return "";
+  const s=e.sets[j],a=info(e.name,date,s),b=info(e.name,date,q);   // 自重の種目は、同じ体重で比べる
+  const dw=(bwKind(e.name)==="assist"?-1:1)*((s.w||0)-(q.w||0));
+  const up=s.r>0&&!s.a&&(a.rm&&b.rm?a.rm>b.rm+1e-9:(dw>=0&&s.r>=q.r&&(dw>0||s.r>q.r)));
+  return `<span class="lastset${up?" beat":""}">前回 ${setText(e.name,q)}</span>`}
 // セットごとの更新判定（前日までのベストと、同じ日のそれより前のセットを超えたか）
 function prFlags(e,date){const b=bestBefore(e.name,date);let rm=b.rm,mx=b.mx;const step=stepKg();
   return e.sets.map(s=>{const f=info(e.name,date,s),o={rm:false,max:false,oodai:null,prevRm:rm,prevMx:mx,f};
@@ -336,11 +357,12 @@ function exCard(e,i){
       <span class="n">${j+1}</span>
       <span class="v"><b>${wText(e.name,s)}</b><small>${bw&&!(s.w>0)?"":"kg"}</small></span><span>×</span>
       <span class="v"><b>${s.r??"-"}</b><small>回</small></span>
-      <span class="ow">${labels(e,j,flags,st)}</span>
+      <span class="ow">${lastSet(e,j,pv,S.date)}${labels(e,j,flags,st)}</span>
       <button class="x" data-a="delset" data-i="${i}" data-j="${j}" aria-label="${j+1}セット目を消す">×</button></div>${on?editor(e,i,j):""}`}).join("");
   const pvTxt=pv?`前回 ${md(pv.date)}　${pv.e.sets.map(s=>setText(e.name,s)).join(SEP)}`:"前回の記録なし";
   return `<section class="ex" style="--pc:var(${PVAR[p]})">
     <header><span class="chip">${esc(p)}</span>${bw?`<span class="chip bw">自重</span>`:""}<h3>${esc(e.name)}</h3>${bwKind(e.name)==="reps"&&!st.rm?"":`<span class="rm">RM<b>${st.rm?wf(st.rm):"-"}</b> kg</span>`}</header>
+    ${bestBox(e.name,S.date)}
     <div class="prev"><span>${esc(pvTxt)}</span>${pv?`<button class="btn sm" data-a="copyprev" data-i="${i}">前回をコピー</button>`:""}</div>
     <div class="sets">${rows}</div>
     <div class="row" style="margin-top:8px"><button class="btn sm grad" data-a="addset" data-i="${i}">＋ セット</button>
