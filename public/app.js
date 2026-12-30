@@ -225,13 +225,17 @@ function bestSets(name,date){let mx=null,rm=null,reps=null;
     if(s.r>0&&!s.a&&(!reps||s.r>reps.s.r))reps={s,d}})})});
   return{mx,rm,reps}}
 // 記録画面の「自己ベスト」の欄。MAX＝実際に持った重さ、RM＝回数から計算した重さ
-function bestBox(name,date){const b=bestSets(name,date),kind=bwKind(name);
-  const box=(label,hint,value,unit,sub)=>`<span class="bbox"><span class="bhead"><i>${label}</i><u>${hint}</u></span><span><b>${value}</b><em>${unit}</em></span><small>${sub}</small></span>`;
-  let h="";
-  if(b.mx)h+=box("MAX",isBW(name)?"加重した重さ":"実際に持った重さ",wf(b.mx.v),"kg",`${b.mx.s.r}回・${md(b.mx.d)}`);
-  if(b.rm)h+=box("RM","回数から計算",wf(b.rm.v),"kg",`${setText(name,b.rm.s)}回・${md(b.rm.d)}`);
-  else if(b.reps&&(!b.mx||kind==="reps"))h+=box("最高","回数",b.reps.s.r,"回",md(b.reps.d));
-  return h?`<div class="bests"><span class="btitle">自己ベスト</span>${h}</div>`:""}
+// 閉じているときは1行（数字だけ）。押すと開く。開け閉めは端末に覚えて、どの種目にも同じように効く
+const K_BEST="kt.bestopen";
+let bestOpen=(()=>{try{return localStorage.getItem(K_BEST)==="1"}catch(e){return false}})();
+function toggleBest(){bestOpen=!bestOpen;try{localStorage.setItem(K_BEST,bestOpen?"1":"0")}catch(e){}}
+function bestBox(name,date){const b=bestSets(name,date),kind=bwKind(name),bw=isBW(name),rows=[];
+  if(b.mx)rows.push({label:"MAX",hint:bw?"加重した重さ":"実際に持った重さ",value:(bw?"+":"")+wf(b.mx.v),unit:"kg",sub:`${b.mx.s.r}回・${md(b.mx.d)}`});
+  if(b.rm)rows.push({label:"RM",hint:"回数から計算",value:wf(b.rm.v),unit:"kg",sub:`${setText(name,b.rm.s)}回・${md(b.rm.d)}`});
+  else if(b.reps&&(!b.mx||kind==="reps"))rows.push({label:"最高",hint:"回数",value:b.reps.s.r,unit:"回",sub:md(b.reps.d)});
+  if(!rows.length)return "";
+  if(!bestOpen)return `<button class="bfold" data-a="bestfold" aria-expanded="false"><span class="btitle">自己ベスト</span>${rows.map(x=>`<span class="bmini"><i>${x.label}</i><b>${x.value}</b><em>${x.unit}</em></span>`).join("")}<span class="bar-v" aria-hidden="true">▾</span></button>`;
+  return `<div class="bests"><button class="bhd" data-a="bestfold" aria-expanded="true"><span class="btitle">自己ベスト</span><span class="bar-v" aria-hidden="true">▴</span></button>${rows.map(x=>`<span class="bbox"><span class="bhead"><i>${x.label}</i><u>${x.hint}</u></span><span><b>${x.value}</b><em>${x.unit}</em></span><small>${x.sub}</small></span>`).join("")}</div>`}
 // 前回の同じ番号のセットと、超えたかどうか（超えた＝推定RMが上。RMを出さない種目は、重さを落とさず回数が増えた、など）
 function lastSet(e,j,pv,date){const q=pv&&pv.e.sets[j];if(!q||q.r==null)return "";
   const s=e.sets[j],a=info(e.name,date,s),b=info(e.name,date,q);   // 自重の種目は、同じ体重で比べる
@@ -1201,6 +1205,7 @@ document.addEventListener("click",ev=>{
     case "metric":S.gMetric=v;break;
     case "sel":{if(S.sel&&S.sel.i===i&&S.sel.j===j)break;commitSel();S.sel={i,j};render();return scrollToEditor()}
     case "done":commitSel();break;
+    case "bestfold":toggleBest();break;
     case "wstep":{const s=curSet();if(!s)return;s.w=UNIT==="lb"?Math.max(0,fromW(dw(s.w||0)+Number(v))):Math.max(0,r2((s.w||0)+Number(v)));saveDay(S.date);break}
     case "rstep":{const s=curSet();if(!s)return;s.r=Math.max(0,(s.r||0)+Number(v))||null;saveDay(S.date);break}
     case "rset":{const s=curSet();if(!s)return;s.r=Number(v);saveDay(S.date);break}
